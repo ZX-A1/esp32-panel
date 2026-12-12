@@ -1,0 +1,30 @@
+{
+  "name": "esp32-panel",
+  "version": "0.8.0",
+  "private": false,
+  "type": "module",
+  "description": "Single-PC browser rendering gateway for ESP32 display panels",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "esp32",
+    "chromium",
+    "cdp",
+    "display",
+    "gateway",
+    "websocket"
+  ],
+  "scripts": {
+    "start": "node panel.mjs",
+    "gateway": "node gateway.mjs",
+    "control": "node tools/control.mjs",
+    "test": "node --test test/api.test.mjs test/browser.test.mjs test/control.test.mjs test/gateway-auth.test.mjs test/gateway-session.test.mjs test/panel.integration.test.mjs test/panel.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "jpeg-js": "^0.4.4",
+    "pngjs": "^7.0.0"
+  }
+}
