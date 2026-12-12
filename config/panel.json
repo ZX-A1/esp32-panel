@@ -1,0 +1,10 @@
+{
+  "quality": 70,
+  "fps": 30,
+  "keyframe_ms": 5000,
+  "ack_timeout_ms": 1000,
+  "dirty_threshold": 8,
+  "full_rect_ratio": 0.6,
+  "small_rect_ratio": 0.25,
+  "secret_file": "config/secret.json"
+}
