@@ -1,0 +1,50 @@
+dependencies:
+  espressif/cjson:
+    component_hash: e788323270d90738662d66fffa910bfe1fba019bba087f01557e70c40485b469
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.7.19~2
+  fugo101/microlink:
+    component_hash: 69137cca409d5d4ce9c6e30a705fab73d40172ea0ae050e55e0f0abd26f7f965
+    dependencies:
+    - name: espressif/cjson
+      registry_url: https://components.espressif.com
+      require: private
+      version: ^1.7.19
+    - name: fugo101/wireguard_lwip
+      registry_url: https://components.espressif.com
+      require: private
+      version: ^1.0.4
+    - name: idf
+      require: private
+      version: '>=6.0,<7.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 3.2.2
+  fugo101/wireguard_lwip:
+    component_hash: 91b3cbfb049cec6ce092f212659d90cda87ba5a85bbba2a1a22def01e641ef8a
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=6.0,<7.0'
+    source:
+      registry_url: https://components.espressif.com
+      type: service
+    version: 1.0.5
+  idf:
+    source:
+      type: idf
+    version: 6.1.1
+direct_dependencies:
+- espressif/cjson
+- fugo101/microlink
+- idf
+manifest_hash: f5c6395cbe1463d17f3dce19b6f6ea20db227d29e65e747bc80c9241467bf043
+target: esp32s3
+version: 3.0.0
