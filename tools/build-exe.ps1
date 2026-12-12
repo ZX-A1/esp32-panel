@@ -18,7 +18,6 @@ Copy-Item (Join-Path $root 'tools\job.ps1') (Join-Path $assets 'job.ps1') -Force
 $cWorker = Join-Path $root 'worker\panel_worker.exe'
 if (Test-Path $cWorker) {
   & (Join-Path $PSScriptRoot 'embed-c-worker.ps1') -InputExe $cWorker
-  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
 & $esbuild (Join-Path $root 'panel.mjs') `

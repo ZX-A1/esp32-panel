@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 — 2026-12-12
+
+- Fix `tools/build-exe.ps1` exiting after embedding the C worker instead of
+  building `panel.exe`
+
 ## 0.2.0 — 2026-12-12
 
 - The C worker is embedded into a JS module and extracted at runtime, so
