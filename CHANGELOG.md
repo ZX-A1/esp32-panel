@@ -1,0 +1,55 @@
+# Changelog
+
+## 0.3.1 — 2026-12-12
+
+- `panel.set_output_mode("off")` is now a persistent master switch; it disables both ACK and fixed output until `ack` or `fixed` is explicitly requested
+- Health exposes `image_enabled` and `image_mode`
+
+## 0.3.0 — 2026-12-12
+
+- Split browser launch-argument presets from viewports
+- Added `panel.set_viewport` and `panel.set_output_mode` APIs
+- Added ESP helpers `panel_client_set_viewport` and `panel_client_set_output_mode`
+- Output starts in ACK mode; fixed mode remains an explicit later switch
+
+## 0.2.2 — 2026-12-12
+
+- Reverted packaging to split executables: `panel.exe` + `panel_worker.exe`
+- Removed the embedded base64 C worker and the pure-JS worker fallback
+- `build-exe.ps1` now copies `panel_worker.exe` next to `panel.exe`
+- Restored the original C-only compute path
+
+## 0.2.1 — 2026-12-12
+
+- Fix `tools/build-exe.ps1` exiting after embedding the C worker instead of
+  building `panel.exe`
+
+## 0.2.0 — 2026-12-12
+
+- The C worker is embedded into a JS module and extracted at runtime, so
+  `panel.exe` no longer needs a separate `panel_worker.exe`
+- Added a pure-JS worker fallback implementing the same
+  PNG → dirty-rect → JPEG protocol (`--compute js`); C remains the default
+  because the JS fallback is significantly slower
+- SEA packaging no longer embeds a separate worker asset
+
+## 0.1.0 — 2026-12-12
+
+Initial public pre-release.
+
+- Single-PC gateway, per-account Chromium session/browser profile, and C/Python frame worker
+- Fixed `panel` / `desktop` / `wide` presets
+- PNL1/INT1 frames, ACK flow control, input events, and versioned ESP API
+- Small-dirty-frame fixed push with ACK-gated large/key frames
+- Runtime all-ACK / fixed-push toggle
+- ESP local 60-frame timing API and `send_rate` upload API
+- LAN and MicroLink/Tailscale transport probes
+- Local SQLite accounts, device registration/revocation, and admin CLI
+- Documentation and decode reference profiles
+
+Known limitations:
+
+- No physical display/JPEG decode integration in the main probe
+- C3 target not ported/tested
+- S31 hardware JPEG/RGB888 is future work, not tested
+- Debug-stage APIs and wire details may change
