@@ -1,4 +1,12 @@
+[English](CHANGELOG.md) | [中文](CHANGELOG.zh.md)
+
 # Changelog
+
+## 0.12.1 — 2026-12-25
+
+- Organized repository documentation and added bilingual companions for every Markdown file
+- Added a documentation index and explicit language navigation
+- Removed the separate `esp32-panel-client` repository; the reusable component stays in this repository
 
 ## 0.12.0 — 2026-12-20
 

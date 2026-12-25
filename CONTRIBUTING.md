@@ -1,3 +1,5 @@
+[English](CONTRIBUTING.md) | [中文](CONTRIBUTING.zh.md)
+
 # Contributing
 
 This project is Windows-first and currently at a pre-release/debug stage.

@@ -1,3 +1,5 @@
+[中文](COMMANDS.md) | [English](COMMANDS.en.md)
+
 # 命令速查
 
 本文只列当前 `dev` 工作区的实际命令和参数，不包含已删除的旧参数。

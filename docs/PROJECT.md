@@ -1,3 +1,5 @@
+[中文](PROJECT.md) | [English](PROJECT.en.md)
+
 # 项目记忆
 
 本文是当前开发工作区的项目共识，不是发布说明。命令细节见 [COMMANDS.md](COMMANDS.md)。

@@ -1,3 +1,5 @@
+[English](THIRD_PARTY_NOTICES.md) | [中文](THIRD_PARTY_NOTICES.zh.md)
+
 # Third-party notices
 
 This repository includes or depends on third-party components. Their licenses

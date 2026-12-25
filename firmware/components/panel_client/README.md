@@ -1,3 +1,5 @@
+[中文](README.md) | [English](README.en.md)
+
 # panel_client
 
 ESP 侧可调用库：负责会话 API、WebSocket、PNL1/INT1、frame ACK、输入消息，以及版本化公共 API（hello/api/api_result）。

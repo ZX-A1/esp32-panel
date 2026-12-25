@@ -189,8 +189,10 @@ encryption off; direct panel mode defaults it on. See [SECURITY.md](SECURITY.md)
 
 ### Documentation
 
-- [Command reference](docs/COMMANDS.md)
-- [Project memory](docs/PROJECT.md)
+- [Documentation index / language guide](docs/README.md)
+- [Command reference](docs/COMMANDS.en.md)
+- [Project memory](docs/PROJECT.en.md)
+- [Panel client component](firmware/components/panel_client/README.en.md)
 
 ### License
 
@@ -380,8 +382,10 @@ panel 直连默认开启。详见 [SECURITY.md](SECURITY.md)。
 
 ### 文档
 
+- [文档索引与语言约定](docs/README.md)
 - [项目记忆](docs/PROJECT.md)
 - [命令速查](docs/COMMANDS.md)
+- [panel_client 组件](firmware/components/panel_client/README.md)
 
 ### 许可证
 
