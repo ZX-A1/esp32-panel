@@ -1,0 +1,9 @@
+{
+  "default": "default",
+  "profiles": {
+    "default": {
+      "label": "Default",
+      "args": []
+    }
+  }
+}
