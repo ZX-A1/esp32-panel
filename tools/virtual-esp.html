@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>esp32-panel · virtual ESP</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0b1018; color: #dce6f5; font: 14px/1.4 system-ui, sans-serif; }
+  header { display: flex; gap: 16px; align-items: center; padding: 12px 16px; border-bottom: 1px solid #243043; }
+  h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  #stats { color: #8fa3bf; font-size: 12px; }
+  #stage { padding: 16px; display: grid; place-items: center; }
+  canvas { width: min(92vw, 984px); height: auto; background: #000; image-rendering: auto; cursor: crosshair; }
+  .hint { color: #6f83a0; font-size: 12px; padding: 0 16px 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>esp32-panel · virtual ESP</h1>
+  <div id="stats">connecting…</div>
+</header>
+<div id="stage"><canvas id="screen" width="492" height="388"></canvas></div>
+<div class="hint">鼠标/键盘会按 PNL1 视口坐标转发给 panel；这是本地虚拟 ESP，不是真实硬件。</div>
+<script>
+(() => {
+  const canvas = document.getElementById('screen');
+  const ctx = canvas.getContext('2d');
+  const stats = document.getElementById('stats');
+  let drawChain = Promise.resolve();
+  let seq = 0;
+
+  function setSize(w, h) {
+    if (!w || !h) return;
+    if (canvas.width === w && canvas.height === h) return;
+    canvas.width = w;
+    canvas.height = h;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  function drawFrame(msg) {
+    drawChain = drawChain.then(() => new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, msg.x, msg.y, msg.w, msg.h);
+        resolve();
+      };
+      img.onerror = resolve;
+      img.src = 'data:image/jpeg;base64,' + msg.jpeg;
+    }));
+  }
+
+  const es = new EventSource('/events');
+  es.onmessage = (event) => {
+    let msg;
+    try { msg = JSON.parse(event.data); } catch { return; }
+    if (msg.type === 'size') setSize(msg.width, msg.height);
+    if (msg.type === 'frame') {
+      seq = msg.seq;
+      setSize(msg.width, msg.height);
+      drawFrame(msg);
+    }
+  };
+
+  async function postInput(body) {
+    try {
+      await fetch('/input', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    } catch { /* ignore */ }
+  }
+
+  function point(event) {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.min(canvas.width - 1, Math.round((event.clientX - r.left) * canvas.width / r.width))),
+      y: Math.max(0, Math.min(canvas.height - 1, Math.round((event.clientY - r.top) * canvas.height / r.height))),
+    };
+  }
+
+  let down = false;
+  canvas.addEventListener('pointerdown', (e) => {
+    down = true;
+    canvas.setPointerCapture(e.pointerId);
+    postInput({ type: 'mouse', action: 'down', button: 'left', ...point(e) });
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    postInput({ type: 'mouse', action: down ? 'move' : 'move', button: 'left', ...point(e) });
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    down = false;
+    postInput({ type: 'mouse', action: 'up', button: 'left', ...point(e) });
+  });
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    postInput({ type: 'wheel', deltaX: e.deltaX, deltaY: e.deltaY, ...point(e) });
+  }, { passive: false });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'F5' || e.key === 'F12') return;
+    e.preventDefault();
+    postInput({
+      type: 'key', action: 'down', key: e.key, code: e.code,
+      text: e.key.length === 1 ? e.key : '',
+    });
+  });
+  window.addEventListener('keyup', (e) => {
+    e.preventDefault();
+    postInput({ type: 'key', action: 'up', key: e.key, code: e.code });
+  });
+
+  setInterval(async () => {
+    try {
+      const s = await (await fetch('/stats')).json();
+      stats.textContent = `seq ${seq} · frames ${s.frames} · ack ${s.acks} · rtt ${s.rtt_avg_ms}ms · decode ${s.decode_avg_ms}ms · ${s.connected ? 'connected' : 'reconnecting'}`;
+    } catch { /* ignore */ }
+  }, 1000);
+})();
+</script>
+</body>
+</html>
