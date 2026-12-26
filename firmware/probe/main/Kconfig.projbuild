@@ -1,0 +1,35 @@
+menu "ESP32 panel probe"
+
+config PROBE_WIFI_SSID
+    string "WiFi SSID"
+    default "your-wifi"
+
+config PROBE_WIFI_PASSWORD
+    string "WiFi password"
+    default ""
+
+config PROBE_PC_HOST
+    string "PC IPv4"
+    default "192.168.1.100"
+
+config PROBE_CONTROL_PORT
+    int "Gateway control port"
+    default 9333
+
+config PROBE_AUTH_TOKEN
+    string "Control-plane account bearer key for POST /session"
+    default ""
+
+config PROBE_DATA_SECRET
+    string "32-byte dataSecret hex for AES-256-GCM (empty = plaintext)"
+    default ""
+
+config PROBE_LAUNCH_PROFILE
+    string "Launch profile id (controller-defined)"
+    default "default"
+
+config PROBE_API_VERSION
+    int "Panel API version (0 = do not send hello)"
+    default 1
+
+endmenu
