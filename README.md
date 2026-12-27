@@ -15,7 +15,7 @@ It is a single-PC/small-team tool, not a cloud or multi-tenant platform.
 
 ### Download
 
-Ready-to-run Windows package: [esp32-panel-0.17.0-win-x64.zip](release/esp32-panel-0.17.0-win-x64.zip)
+Ready-to-run Windows package: [esp32-panel-0.17.1-win-x64.zip](release/esp32-panel-0.17.1-win-x64.zip)
 
 Unzip it and run `panel.exe` directly. Node.js, Python, and the C compiler are not required. The archive contains `panel.exe`, `panel_worker.exe`, `app.bundle.cjs`, `config/`, and `tools/job.ps1`.
 
@@ -123,7 +123,7 @@ The root keeps only `README.md`, `.gitignore`, `.editorconfig`, and the project 
   - Full API and integration example: [panel_client README](firmware/components/panel_client/README.en.md).
 #### `release/`
 
-- `release/esp32-panel-0.17.0-win-x64.zip` — ready-to-run Windows package; see Download.
+- `release/esp32-panel-0.17.1-win-x64.zip` — ready-to-run Windows package; see Download.
 
 ### Quick start
 
@@ -276,7 +276,7 @@ PC 负责浏览器、CDP、账号、会话和所有对外监听；ESP 只负责�
 
 ### 下载
 
-可直接运行的 Windows 成品包：[esp32-panel-0.17.0-win-x64.zip](release/esp32-panel-0.17.0-win-x64.zip)
+可直接运行的 Windows 成品包：[esp32-panel-0.17.1-win-x64.zip](release/esp32-panel-0.17.1-win-x64.zip)
 
 解压后直接运行 `panel.exe` 即可，不需要安装 Node.js、Python 或 C 编译器。压缩包内包含 `panel.exe`、`panel_worker.exe`、`app.bundle.cjs`、`config/` 和 `tools/job.ps1`。
 
@@ -383,7 +383,7 @@ firmware/          panel_client ESP-IDF 组件
   - 完整 API 和接入示例：[panel_client 组件说明](firmware/components/panel_client/README.md)。
 #### `release/`
 
-- `release/esp32-panel-0.17.0-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
+- `release/esp32-panel-0.17.1-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
 
 ### 快速开始
 

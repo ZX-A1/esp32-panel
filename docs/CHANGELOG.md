@@ -2,6 +2,11 @@
 
 # Changelog
 
+## 0.17.1 — 2026-12-27
+
+- Rebuilt `worker/panel_worker.exe` from the current C source; switched the external integration test to `--compute c` and verified all 33 tests pass
+- Updated the Windows release archive to ship the rebuilt native worker
+
 ## 0.17.0 — 2026-12-27
 
 - Reorganized the repository root so only `README.md`, hidden repository metadata, and folders remain
