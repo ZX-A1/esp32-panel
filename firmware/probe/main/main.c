@@ -13,13 +13,24 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
+#include "driver/temperature_sensor.h"
 #include "nvs_flash.h"
+#include "nvs.h"
 #include "lwip/sockets.h"
 #include "lwip/inet.h"
 #include "panel_client.h"
+#include "jpeg_decoder.h"
+#include "Inc/lcd.h"
 
 #define WIFI_CONNECTED_BIT BIT0
 #define FRAME_BUF_CAP (512 * 1024)
+#define LCD_W EXAMPLE_LCD_H_RES
+#define LCD_H EXAMPLE_LCD_V_RES
+#define HALF_W 240
+#define HALF_H 427
+#define HALF_X 120
+#define HALF_Y 213
+#define HALF_FRAME_BYTES (HALF_W * HALF_H * 2)
 
 static const char *TAG = "probe";
 static EventGroupHandle_t s_wifi_event;
@@ -134,16 +145,100 @@ static uint32_t s_frames;
 static uint32_t s_bytes;
 static uint32_t s_interrupts;
 static bool s_api_sent;
+static uint8_t *s_lcd_buf;
+static bool s_lcd_ready;
+static uint32_t s_decoded;
+static uint32_t s_decode_errors;
+static uint64_t s_decode_us;
+static uint64_t s_draw_us;
+static temperature_sensor_handle_t s_temp_sensor;
+static uint32_t s_keyframes;
+
+#define STATE_NVS_NAMESPACE "panel_state"
+#define STATE_NVS_SESSION_KEY "session_token"
+
+static void load_session_token(char *out, size_t cap) {
+    out[0] = '\0';
+    nvs_handle_t nvs;
+    if (nvs_open(STATE_NVS_NAMESPACE, NVS_READONLY, &nvs) != ESP_OK) return;
+    size_t len = cap;
+    if (nvs_get_str(nvs, STATE_NVS_SESSION_KEY, out, &len) != ESP_OK) out[0] = '\0';
+    nvs_close(nvs);
+}
+
+static void save_session_token(const char *token) {
+    if (!token || !token[0]) return;
+    char saved[128] = {0};
+    load_session_token(saved, sizeof(saved));
+    if (strcmp(saved, token) == 0) return;
+    nvs_handle_t nvs;
+    if (nvs_open(STATE_NVS_NAMESPACE, NVS_READWRITE, &nvs) != ESP_OK) {
+        ESP_LOGW(TAG, "session token NVS open failed");
+        return;
+    }
+    esp_err_t err = nvs_set_str(nvs, STATE_NVS_SESSION_KEY, token);
+    if (err == ESP_OK) err = nvs_commit(nvs);
+    nvs_close(nvs);
+    if (err == ESP_OK) {
+        ESP_LOGI(TAG, "session token saved to NVS len=%u", (unsigned)strlen(token));
+    } else {
+        ESP_LOGW(TAG, "session token NVS save failed: %s", esp_err_to_name(err));
+    }
+}
 
 static void on_frame(void *user, const panel_frame_t *frame) {
     (void)user;
     s_frames++;
     s_bytes += (uint32_t)frame->len;
-    if ((s_frames % 30) == 0) {
-        ESP_LOGI(TAG, "frame seq=%lu rect=%u,%u %ux%u key=%u bytes=%u",
-                 (unsigned long)frame->seq, frame->x, frame->y, frame->w, frame->h,
-                 frame->keyframe, (unsigned)frame->len);
+    int64_t t0 = esp_timer_get_time();
+    if (s_lcd_ready) {
+        esp_jpeg_image_cfg_t jpeg_cfg = {
+            .indata = (uint8_t *)frame->data,
+            .indata_size = (uint32_t)frame->len,
+            .outbuf = s_lcd_buf,
+            .outbuf_size = HALF_FRAME_BYTES,
+            .out_format = JPEG_IMAGE_FORMAT_RGB565,
+            .out_scale = JPEG_IMAGE_SCALE_0,
+            .flags = { .swap_color_bytes = 1 },
+        };
+        esp_jpeg_image_output_t out = {0};
+        esp_err_t err = esp_jpeg_decode(&jpeg_cfg, &out);
+        int64_t t1 = esp_timer_get_time();
+        if (frame->keyframe) {
+            s_keyframes++;
+            ESP_LOGI(TAG, "keyframe seq=%lu rect=%u,%u %ux%u jpeg=%u out=%ux%u",
+                     (unsigned long)frame->seq, frame->x, frame->y, frame->w, frame->h,
+                     (unsigned)frame->len, out.width, out.height);
+        }
+        if (err == ESP_OK && out.width == frame->w && out.height == frame->h
+            && frame->x + out.width <= HALF_W && frame->y + out.height <= HALF_H) {
+            if (frame->keyframe) {
+                lcd_clear(BLACK);
+                lcd_show_picture(HALF_X, HALF_Y, out.width, out.height, s_lcd_buf);
+            } else {
+                lcd_copy_previous_frame();
+                lcd_show_picture(HALF_X + frame->x, HALF_Y + frame->y,
+                                 out.width, out.height, s_lcd_buf);
+            }
+            lcd_flush();
+            int64_t t2 = esp_timer_get_time();
+            s_decoded++;
+            s_decode_us += (uint64_t)(t1 - t0);
+            s_draw_us += (uint64_t)(t2 - t1);
+            if ((s_decoded % 30) == 0) {
+                ESP_LOGI(TAG, "frame seq=%lu rect=%u,%u %ux%u key=%u jpeg=%u decode=%luus draw=%luus",
+                         (unsigned long)frame->seq, frame->x, frame->y, frame->w, frame->h,
+                         frame->keyframe, (unsigned)frame->len,
+                         (unsigned long)(t1 - t0), (unsigned long)(t2 - t1));
+            }
+        } else {
+            s_decode_errors++;
+            ESP_LOGW(TAG, "decode failed seq=%lu err=%s jpeg=%u rect=%ux%u",
+                     (unsigned long)frame->seq, esp_err_to_name(err),
+                     (unsigned)frame->len, frame->w, frame->h);
+        }
     }
+    panel_client_frame_done(&s_client);
 }
 
 static void on_interrupt(void *user, uint8_t kind, const char *json, size_t len) {
@@ -198,6 +293,12 @@ static void run_client(void) {
         return;
     }
     ESP_ERROR_CHECK(panel_client_init(&s_client, &cfg));
+    char saved_token[128] = {0};
+    load_session_token(saved_token, sizeof(saved_token));
+    if (saved_token[0]) {
+        panel_client_set_session_token(&s_client, saved_token);
+        ESP_LOGI(TAG, "restored session token from NVS len=%u", (unsigned)strlen(saved_token));
+    }
     panel_client_set_frame_cb(&s_client, on_frame, NULL);
     panel_client_set_interrupt_cb(&s_client, on_interrupt, NULL);
     panel_client_set_state_cb(&s_client, on_state, NULL);
@@ -216,6 +317,7 @@ static void run_client(void) {
                 vTaskDelay(pdMS_TO_TICKS(3000));
                 continue;
             }
+            save_session_token(panel_client_session_token(&s_client));
             if (!s_api_sent) {
                 esp_err_t api = panel_client_send_api(&s_client, 1, "browser.version", NULL);
                 ESP_LOGI(TAG, "send_api browser.version: %s", esp_err_to_name(api));
@@ -243,8 +345,16 @@ static void run_client(void) {
             double secs = (double)(now - last_report) / 1e6;
             wifi_ap_record_t ap = {0};
             esp_wifi_sta_get_ap_info(&ap);
-            ESP_LOGI(TAG, "%.1f fps, %.1f KB/s, int=%lu, heap_int=%lu min_int=%lu psram=%lu rssi=%d",
+            float temp_c = 0.0f;
+            if (s_temp_sensor && temperature_sensor_get_celsius(s_temp_sensor, &temp_c) != ESP_OK) {
+                temp_c = 0.0f;
+            }
+            ESP_LOGI(TAG, "%.1f fps, %.1f KB/s, decoded=%lu ok=%u err=%u avg_decode=%luus avg_draw=%luus temp=%.1fC int=%lu, heap_int=%lu min_int=%lu psram=%lu rssi=%d",
                      (double)s_frames / secs, (double)s_bytes / 1024.0 / secs,
+                     (unsigned long)s_frames, (unsigned)s_decoded, (unsigned)s_decode_errors,
+                     s_decoded ? (unsigned long)(s_decode_us / s_decoded) : 0UL,
+                     s_decoded ? (unsigned long)(s_draw_us / s_decoded) : 0UL,
+                     temp_c,
                      (unsigned long)s_interrupts,
                      (unsigned long)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                      (unsigned long)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
@@ -252,6 +362,10 @@ static void run_client(void) {
                      ap.rssi);
             s_frames = 0;
             s_bytes = 0;
+            s_decoded = 0;
+            s_decode_errors = 0;
+            s_decode_us = 0;
+            s_draw_us = 0;
             last_report = now;
         }
         vTaskDelay(pdMS_TO_TICKS(1));
@@ -259,6 +373,21 @@ static void run_client(void) {
 }
 
 void app_main(void) {
+    lcd_init();
+    temperature_sensor_config_t temp_cfg = TEMPERATURE_SENSOR_CONFIG_DEFAULT(-10, 80);
+    if (temperature_sensor_install(&temp_cfg, &s_temp_sensor) == ESP_OK) {
+        if (temperature_sensor_enable(s_temp_sensor) != ESP_OK) {
+            s_temp_sensor = NULL;
+        }
+    }
+    s_lcd_buf = heap_caps_malloc(HALF_FRAME_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!s_lcd_buf) {
+        ESP_LOGE(TAG, "no PSRAM for LCD frame");
+    } else {
+        s_lcd_ready = true;
+        ESP_LOGI(TAG, "LCD ready %dx%d RGB565, centered window %dx%d at %d,%d",
+                 LCD_W, LCD_H, HALF_W, HALF_H, HALF_X, HALF_Y);
+    }
     wifi_init();
     ESP_LOGI(TAG, "LAN transport -> %s:%d", CONFIG_PROBE_PC_HOST, CONFIG_PROBE_CONTROL_PORT);
     run_client();

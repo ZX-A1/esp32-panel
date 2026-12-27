@@ -1,6 +1,6 @@
 // Process-level Chromium launcher for esp32-panel.
-// Launch arguments come from the code defaults plus the controller-owned
-// config/launch.json suffix list. The viewport is applied by panel.mjs through
+// The complete argv template comes from the controller-owned data table in
+// config/launch.json. The viewport is applied by panel.mjs through
 // Emulation.setDeviceMetricsOverride, not by --window-size.
 import { spawn } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync } from 'node:fs';
@@ -14,7 +14,7 @@ const CANDIDATES = [
 ];
 
 // Fixed launch surface. Presets/options choose the viewport; Chromium switches
-// are only taken from the built-in default list plus config/launch.json.
+// are only taken from the full command table in config/launch.json.
 export function validateStartUrl(url) {
   if (url === 'about:blank') return url;
   if (!/^https?:\/\//i.test(url)) throw new Error('start URL must be http(s):// or about:blank');
@@ -32,16 +32,16 @@ export function findBrowser(explicit = '') {
   throw new Error('no Edge/Chrome found; pass --browser <path>');
 }
 
-export function buildArgs({ exe, profile, preset, url }) {
-  if (!preset || !Array.isArray(preset.args)) throw new Error('browser preset with args is required');
-  const args = [
-    exe,
-    `--user-data-dir=${profile}`,
-    '--remote-debugging-port=0',
-    ...preset.args,
-    validateStartUrl(url),
-  ];
-  return args;
+export function buildArgs({ exe, profile, url, command }) {
+  if (!Array.isArray(command) || command.length === 0
+      || command.some((part) => typeof part !== 'string' || !part)) {
+    throw new Error('browser.launch command must be a non-empty array of non-empty strings');
+  }
+  validateStartUrl(url);
+  return command.map((part) => part
+    .replaceAll('{{browser}}', exe)
+    .replaceAll('{{profile}}', profile)
+    .replaceAll('{{url}}', url));
 }
 
 function delay(ms) {
@@ -49,7 +49,7 @@ function delay(ms) {
 }
 
 export async function launchBrowser({
-  root, executable = '', preset, url = 'about:blank',
+  root, executable = '', preset, url = 'about:blank', command = [],
   timeoutMs = 20000, profileDir = '',
 }) {
   if (!preset || !preset.viewport) throw new Error('browser preset with viewport is required');
@@ -61,7 +61,8 @@ export async function launchBrowser({
   mkdirSync(profile, { recursive: true });
   rmSync(path.join(profile, 'DevToolsActivePort'), { force: true });
 
-  const args = buildArgs({ exe, profile, preset, url });
+  const args = buildArgs({ exe, profile, url, command });
+  if (!args[0]) throw new Error('browser.launch command has no executable');
   const logFile = path.join(path.dirname(profile), 'browser.log');
   mkdirSync(path.dirname(logFile), { recursive: true });
   const fd = openSync(logFile, 'a');
@@ -114,7 +115,7 @@ export async function launchBrowser({
 
   let stopped = false;
   return {
-    pid: proc.pid, port, ws: pageWs, exe, width, height,
+    pid: proc.pid, port, ws: pageWs, exe: args[0], width, height,
     stop() {
       if (stopped) return;
       stopped = true;

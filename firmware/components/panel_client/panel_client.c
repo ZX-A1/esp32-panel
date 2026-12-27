@@ -917,6 +917,19 @@ uint32_t panel_client_api_version(const panel_client_t *client) {
 const char *panel_client_cdp_version(const panel_client_t *client) {
     return client ? client->cdp_version : "";
 }
+const char *panel_client_session_token(const panel_client_t *client) {
+    return client ? client->session_token : "";
+}
+esp_err_t panel_client_set_session_token(panel_client_t *client, const char *token) {
+    if (!client) return ESP_ERR_INVALID_ARG;
+    if (!token || token[0] == '\0') {
+        client->session_token[0] = '\0';
+        return ESP_OK;
+    }
+    if (strlen(token) >= sizeof(client->session_token)) return ESP_ERR_INVALID_SIZE;
+    snprintf(client->session_token, sizeof(client->session_token), "%s", token);
+    return ESP_OK;
+}
 
 esp_err_t panel_client_frame_done(panel_client_t *client) {
     if (!client || client->frame_started_us <= 0) return ESP_ERR_INVALID_STATE;

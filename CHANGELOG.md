@@ -2,6 +2,15 @@
 
 # Changelog
 
+## 0.16.0 — 2026-12-27
+
+- Reworked versioned APIs into data tables: `config/cdp-api.json` maps API name → mode → ordered CDP messages with `{{param}}` placeholders, `save`/`extract`, `optional`, `send`, and a final `result` template; `api.mjs` is now one generic executor
+- Added the full-command browser control table: `config/launch.json` maps `browser.launch` → profile → complete argv array with `{{browser}}`, `{{profile}}`, and `{{url}}`; removed `BASE_BROWSER_ARGS`, `suffix_args`, and `profiles.<id>.args`
+- Simplified `page.back`/`page.forward` to `Runtime.evaluate history.back()/forward()`; `page.stop` remains send-mode
+- Added the probe ST7701S LCD driver, local JPEG decode/draw, centered 240×427 half-screen layout, and NVS session-token restoration; added `lcd` and `lcd-half` viewport presets
+- Removed development-only build scripts, tests, `package-lock.json`, devDependencies, and `.github` from the repository; development tooling now lives outside the project
+- Added a ready-to-run Windows release archive and bilingual README download links; project source and runtime files remain in the repository
+
 ## 0.15.0 — 2026-12-26
 
 - Merged `data_token` and `device_badge` into one `session_token`

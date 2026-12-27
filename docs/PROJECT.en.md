@@ -173,3 +173,22 @@ Device registration/device locking
 ESP sending CDP directly
 Runtime plugin system
 ```
+
+## 7. Future Possibility: Protocol-Port Extension (Not Implemented)
+
+This section is only a reserved idea, not a current implementation, configuration option, or external commitment. The project currently has no protocol-port source, loading option, or extension interface; gateway and panel_client behavior is unchanged.
+
+Envisioned layering:
+
+```text
+TCP / carrier
+  → PANEL2 (fixed: handshake, dataSecret, AES-256-GCM)
+    → protocol port (replaceable)
+      → session / panel core
+```
+
+The protocol port starts at the plaintext byte stream decrypted by PANEL2 and ends at the business core, covering the current HTTP/1.1 control, WebSocket data, JSON/PNL1/INT1, ACK/API/input, and so on. The current implementation could later be packaged as the built-in protocol port; a few users could write their own with a small number of JS functions (control entry, data entry), imported and called directly as ordinary functions in the gateway main function. No loader, plugin system, base class, or schema would be introduced. JS extensions are PC/gateway-side only; changing the wire format still requires a matching C implementation on the ESP side.
+
+Extensions would only see the plaintext byte stream decrypted by PANEL2, the authenticated account/session, and the core's public session/panel calls. They would not get dataSecret, AES keys, or the raw TCP socket, and could not bypass PANEL2.
+
+Reason for not adding the extension interface now: beyond source code, a separate Markdown table describing the basic message formats and meanings would also have to be maintained for extension authors to have an independent, stable semantic reference. That adds synchronization and maintenance complexity. Therefore this section is only a note for now: no extension source is created and no message table is written.

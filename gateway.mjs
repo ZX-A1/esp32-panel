@@ -78,12 +78,6 @@ if (!authSecret) {
   console.error('gateway: PANEL_AUTH_SECRET or --auth-secret is required');
   process.exit(2);
 }
-for (const removed of ['--viewport', '--headed', '--browser-arg']) {
-  if (process.argv.includes(removed)) {
-    console.error(`gateway: ${removed} was removed; use --preset panel|desktop|wide`);
-    process.exit(2);
-  }
-}
 if (controlPort === dataPort) {
   console.error('gateway: control-port and data-port must differ');
   process.exit(2);

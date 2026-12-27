@@ -2,8 +2,7 @@
 //
 // CDP side: only Page.screencastFrame is consumed directly; ESP clients never
 // send raw CDP. They use the versioned API table in api.mjs. Frames are diffed
-// to one dirty rectangle, then AES-256-GCM sealed with the same envelope as the
-// old project: nonce(12) | ciphertext | tag(16).
+// to one dirty rectangle and sent over the PANEL2 data connection.
 import http from 'node:http';
 import crypto from 'node:crypto';
 import os from 'node:os';
@@ -18,7 +17,7 @@ import { DEFAULT_VIEWPORT, getViewport } from './presets.mjs';
 import { loadLaunchProfiles, getLaunchProfile } from './launch-profiles.mjs';
 import {
   API_VERSIONS, CDP_VERSIONS, DEFAULT_API_VERSION, DEFAULT_CDP_VERSION,
-  ApiError, apiMethods, isSupportedApiVersion, resolveApi, resolveCdpVersion,
+  ApiError, apiMethods, executeApi, isSupportedApiVersion, resolveApi, resolveCdpVersion,
 } from './api.mjs';
 
 const MODULE_FILE = typeof __filename !== 'undefined' ? __filename : fileURLToPath(import.meta.url);
@@ -39,20 +38,6 @@ const MAX_INTERRUPT_PAYLOAD = 4096;
 export const INTERRUPT_PROJECT = 1;
 export const INTERRUPT_USER = 2;
 const FLAG_KEYFRAME = 1;
-
-const BASE_BROWSER_ARGS = Object.freeze([
-  '--headless=new',
-  '--no-first-run',
-  '--no-default-browser-check',
-  '--disable-breakpad',
-  '--disable-crash-reporter',
-  '--hide-scrollbars',
-  '--disable-background-timer-throttling',
-  '--disable-renderer-backgrounding',
-  '--disable-backgrounding-occluded-windows',
-  '--disable-ipc-flooding-protection',
-  '--mute-audio',
-]);
 
 function cWorkerCandidates() {
   return [
@@ -257,11 +242,6 @@ async function main() {
   const compute = String(arg('compute', hasCWorker ? 'c' : 'python')).toLowerCase();
   if (compute !== 'python' && compute !== 'c') throw new Error('--compute must be python or c');
   let fixedMode = false; // fixed output is opt-in via API only
-  for (const removed of ['--viewport', '--headed', '--browser-arg', '--launch-preset']) {
-    if (process.argv.includes(removed)) {
-      throw new Error(`${removed} was removed; launch suffix is config/launch.json`);
-    }
-  }
   let viewportSpec;
   try {
     viewportSpec = getViewport(arg('preset', DEFAULT_VIEWPORT));
@@ -271,7 +251,6 @@ async function main() {
   const launchConfig = path.resolve(arg('launch-config', path.join(ROOT, 'config', 'launch.json')));
   const launchProfiles = loadLaunchProfiles(launchConfig);
   const launchProfile = getLaunchProfile(launchProfiles, arg('launch-profile', launchProfiles.default));
-  const launchArgs = [...BASE_BROWSER_ARGS, ...launchProfile.args];
   const preset = Object.freeze({
     id: viewportSpec.id,
     label: viewportSpec.label,
@@ -281,7 +260,6 @@ async function main() {
       deviceScaleFactor: viewportSpec.deviceScaleFactor,
       mobile: viewportSpec.mobile,
     }),
-    args: Object.freeze(launchArgs),
   });
   const browserWidth = preset.viewport.width;
   const browserHeight = preset.viewport.height;
@@ -301,7 +279,7 @@ async function main() {
     } else {
       browser = await launchBrowser({
         root: ROOT, executable: browserPath, preset,
-        url: startUrl, profileDir,
+        url: startUrl, profileDir, command: launchProfile.command,
       });
       upstreamUrl = browser.ws;
       console.log(`browser: pid=${browser.pid} viewport=${preset.id} size=${browserWidth}x${browserHeight} exe=${browser.exe}`);
@@ -789,34 +767,18 @@ async function main() {
       return;
     }
     stats.api_in += 1;
-    (async () => {
-      const results = [];
-      // API macro steps are awaited command-by-command. CDP events are not
-      // awaited here; they are handled asynchronously by the upstream listener.
-      for (const command of spec.commands) {
-        const params = typeof command.params === 'function'
-          ? command.params(results) : (command.params || {});
-        if (!params || typeof params !== 'object' || Array.isArray(params)) {
-          throw new ApiError('bad_mapping', 'mapped CDP params must be an object');
-        }
+    executeApi(spec,
+      async (method, params) => {
         stats.cdp_in += 1;
-        if (command.mode === 'send') {
-          // Fire-and-forget: no pending entry, no timeout, no response result.
-          if (send(command.cdp, params) === null) {
-            throw new ApiError('cdp_error', 'CDP not connected');
-          }
-          results.push(null);
-          continue;
-        }
-        results.push(await call(command.cdp, params, 5000));
+        const value = await call(method, params, 5000);
         stats.cdp_out += 1;
-      }
-      try {
-        return spec.result(results, spec.params);
-      } catch (err) {
-        throw Object.assign(new Error(err.message), { code: 'bad_result' });
-      }
-    })().then((value) => {
+        return value;
+      },
+      (method, params) => {
+        stats.cdp_in += 1;
+        if (send(method, params) === null) throw new ApiError('cdp_error', 'CDP not connected');
+        return true;
+      }).then((value) => {
       sendApiResult(id, { ok: true, result: value });
     }).catch((err) => {
       apiError(id, err.code || 'cdp_error', err.message);
@@ -1202,6 +1164,9 @@ async function main() {
       const old = client;
       client = null;
       old.close();
+      for (const item of inFlight) if (item.timer) clearTimeout(item.timer);
+      inFlight = [];
+      lookahead = null;
     }
     socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
       + `Sec-WebSocket-Accept: ${acceptKey(req.headers['sec-websocket-key'])}\r\n\r\n`);
@@ -1218,6 +1183,7 @@ async function main() {
       inFlight = [];
       lookahead = null;
     };
+    stopStream();
     startStream();
     sendInterrupt(INTERRUPT_PROJECT, 'panel_ready', {
       width: viewport.width, height: viewport.height, fps: config.fps,

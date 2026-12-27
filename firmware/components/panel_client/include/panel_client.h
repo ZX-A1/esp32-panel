@@ -174,6 +174,8 @@ panel_client_state_t panel_client_state(const panel_client_t *client);
 uint16_t panel_client_data_port(const panel_client_t *client);
 uint32_t panel_client_api_version(const panel_client_t *client);
 const char *panel_client_cdp_version(const panel_client_t *client);
+const char *panel_client_session_token(const panel_client_t *client);
+esp_err_t panel_client_set_session_token(panel_client_t *client, const char *token);
 
 /* Local measurement tool: frame_done() records now - frame callback start;
  * frame_timing() returns the last 60 samples. No network traffic. */

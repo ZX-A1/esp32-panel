@@ -13,6 +13,14 @@ export const VIEWPORTS = Object.freeze({
     label: 'Wide 1024x600',
     width: 1024, height: 600, deviceScaleFactor: 1, mobile: false,
   }),
+  lcd: Object.freeze({
+    label: 'ST7701 480x854',
+    width: 480, height: 854, deviceScaleFactor: 1, mobile: false,
+  }),
+  'lcd-half': Object.freeze({
+    label: 'ST7701 240x427 centered on 480x854',
+    width: 240, height: 427, deviceScaleFactor: 1, mobile: false,
+  }),
 });
 
 export const DEFAULT_VIEWPORT = 'panel';

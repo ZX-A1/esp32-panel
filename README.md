@@ -13,6 +13,12 @@ the versioned API.
 
 It is a single-PC/small-team tool, not a cloud or multi-tenant platform.
 
+### Download
+
+Ready-to-run Windows package: [esp32-panel-0.16.0-win-x64.zip](release/esp32-panel-0.16.0-win-x64.zip)
+
+Unzip it and run `panel.exe` directly. Node.js, Python, and the C compiler are not required. The archive contains `panel.exe`, `panel_worker.exe`, `app.bundle.cjs`, `config/`, and `tools/job.ps1`.
+
 ### Current contract
 
 ```text
@@ -69,30 +75,28 @@ Requirements:
 
 ```text
 running packaged exes: Windows 10/11 x64 + Edge/Chromium
-building from source:  Node.js 22+ and npm
+running from source:   Node.js 22+
 ```
 
 ```powershell
 # from source
-npm install
-npm test
 node panel.mjs --preset panel --url https://example.com
 node gateway.mjs --host 0.0.0.0 --control-port 9333 --data-port 9334
 
-# packaged (no Node/Python needed)
-dist\panel.exe app.bundle.cjs --role control create-account --username board --password '<pw>' --db data\control.db --auth-secret '<secret>'
+# packaged: unzip the release zip first (no Node/Python needed)
+panel.exe app.bundle.cjs --role control create-account --username board --password '<pw>' --db data\control.db --auth-secret '<secret>'
 $env:PANEL_AUTH_SECRET = '<secret>'
-dist\panel.exe app.bundle.cjs --role gateway --host 0.0.0.0 --control-port 9333 --data-port 9334 --db data\control.db
+panel.exe app.bundle.cjs --role gateway --host 0.0.0.0 --control-port 9333 --data-port 9334 --db data\control.db
 ```
 
 Packaged files:
 
 ```text
-dist/panel.exe           shared Node runtime
-dist/panel_worker.exe    native C worker
-dist/app.bundle.cjs      panel/gateway/control code
-dist/config/             panel.json, optional launch.json
-dist/tools/              job.ps1
+panel.exe           shared Node runtime
+panel_worker.exe    native C worker
+app.bundle.cjs      panel/gateway/control code
+config/             panel.json, launch.json, cdp-api.json
+tools/              job.ps1
 ```
 
 `panel.exe` is the Node runtime; `app.bundle.cjs --role` selects the role.
@@ -102,19 +106,14 @@ Runtime still requires Edge/Chromium, but no Node/Python/compiler installation.
 
 | Command | Purpose | Common flags |
 |---|---|---|
-| `npm install` | install dependencies | none |
-| `npm test` | run Node tests | none |
-| `node panel.mjs` / `dist\panel.exe app.bundle.cjs --role panel` | single-user panel | `--preset` `--url` `--host` `--port` `--launch-config` `--compute` |
-| `node gateway.mjs` / `dist\panel.exe app.bundle.cjs --role gateway` | multi-user gateway | `--host` `--control-port` `--data-port` `--max-users` `--auth-secret` `--db` `--idle-timeout-sec` |
-| `dist\panel.exe app.bundle.cjs --role control` | local account admin | `create-account` `set-password` `list-accounts` ... |
+| `node panel.mjs` / `panel.exe app.bundle.cjs --role panel` | single-user panel | `--preset` `--url` `--host` `--port` `--launch-config` `--compute` |
+| `node gateway.mjs` / `panel.exe app.bundle.cjs --role gateway` | multi-user gateway | `--host` `--control-port` `--data-port` `--max-users` `--auth-secret` `--db` `--idle-timeout-sec` |
+| `panel.exe app.bundle.cjs --role control` | local account admin | `create-account` `set-password` `list-accounts` ... |
 | `node tools/control.mjs` | local account admin | `create-account` `set-password` `list-accounts` ... |
-| `node tools/dev-token.mjs` | dev token | `--secret` `--sub` `--ttl` |
-| `node tools/virtual-esp.mjs` | local virtual ESP + viewer | `--key` `--control` `--viewer-port` `--mode` `--decode` |
-| `tools/build-exe.ps1` | build two exes + app bundle | `-Clean` |
-| `tools/build-probe.ps1` | build ESP probe | `-Clean` |
-| `tools/flash-probe.ps1` | flash probe | `-Port COMx` `-Monitor` |
 
 Full command and flag reference: [docs/COMMANDS.md](docs/COMMANDS.md).
+
+The repository keeps source code and runtime files. Assistant-owned build and test tooling is kept outside the project.
 
 ### Output flow
 
@@ -212,6 +211,12 @@ PC 负责浏览器、CDP、账号、会话和所有对外监听；ESP 只负责�
 
 它是单机/小团队工具，不是云服务或多租户平台。
 
+### 下载
+
+可直接运行的 Windows 成品包：[esp32-panel-0.16.0-win-x64.zip](release/esp32-panel-0.16.0-win-x64.zip)
+
+解压后直接运行 `panel.exe` 即可，不需要安装 Node.js、Python 或 C 编译器。压缩包内包含 `panel.exe`、`panel_worker.exe`、`app.bundle.cjs`、`config/` 和 `tools/job.ps1`。
+
 ### 当前契约
 
 ```text
@@ -267,30 +272,28 @@ firmware/          panel_client ESP-IDF 库 + probe
 
 ```text
 运行打包 exe：Windows 10/11 x64 + Edge/Chromium
-从源码构建：  Node.js 22+ 和 npm
+从源码运行：  Node.js 22+
 ```
 
 ```powershell
 # 源码运行
-npm install
-npm test
 node panel.mjs --preset panel --url https://example.com
 node gateway.mjs --host 0.0.0.0 --control-port 9333 --data-port 9334
 
-# 打包运行（不需要 Node/Python）
-dist\panel.exe app.bundle.cjs --role control create-account --username board --password '<pw>' --db data\control.db --auth-secret '<secret>'
+# 打包运行：先解压 release 压缩包（不需要 Node/Python）
+panel.exe app.bundle.cjs --role control create-account --username board --password '<pw>' --db data\control.db --auth-secret '<secret>'
 $env:PANEL_AUTH_SECRET = '<secret>'
-dist\panel.exe app.bundle.cjs --role gateway --host 0.0.0.0 --control-port 9333 --data-port 9334 --db data\control.db
+panel.exe app.bundle.cjs --role gateway --host 0.0.0.0 --control-port 9333 --data-port 9334 --db data\control.db
 ```
 
 打包文件：
 
 ```text
-dist/panel.exe           共享 Node 运行时
-dist/panel_worker.exe    原生 C worker
-dist/app.bundle.cjs      panel/gateway/control 代码
-dist/config/             panel.json、可选 launch.json
-dist/tools/              job.ps1
+panel.exe           共享 Node 运行时
+panel_worker.exe    原生 C worker
+app.bundle.cjs      panel/gateway/control 代码
+config/             panel.json、launch.json、cdp-api.json
+tools/              job.ps1
 ```
 
 `panel.exe` 就是 Node 运行时，`app.bundle.cjs --role` 选择角色。仍然需要
@@ -300,19 +303,14 @@ Edge/Chromium，但不需要安装 Node、Python 或编译器。
 
 | 命令 | 作用 | 常用后缀 |
 |---|---|---|
-| `npm install` | 安装依赖 | 无 |
-| `npm test` | 运行测试 | 无 |
-| `node panel.mjs` / `dist\panel.exe app.bundle.cjs --role panel` | 单用户 panel | `--preset` `--url` `--host` `--port` `--launch-config` `--compute` |
-| `node gateway.mjs` / `dist\panel.exe app.bundle.cjs --role gateway` | 多用户 gateway | `--host` `--control-port` `--data-port` `--max-users` `--auth-secret` `--db` `--idle-timeout-sec` |
-| `dist\panel.exe app.bundle.cjs --role control` | 本地账号管理 | `create-account` `set-password` `list-accounts` 等 |
+| `node panel.mjs` / `panel.exe app.bundle.cjs --role panel` | 单用户 panel | `--preset` `--url` `--host` `--port` `--launch-config` `--compute` |
+| `node gateway.mjs` / `panel.exe app.bundle.cjs --role gateway` | 多用户 gateway | `--host` `--control-port` `--data-port` `--max-users` `--auth-secret` `--db` `--idle-timeout-sec` |
+| `panel.exe app.bundle.cjs --role control` | 本地账号管理 | `create-account` `set-password` `list-accounts` 等 |
 | `node tools/control.mjs` | 本地账号管理 | `create-account` `set-password` `list-accounts` 等 |
-| `node tools/dev-token.mjs` | 开发 token | `--secret` `--sub` `--ttl` |
-| `node tools/virtual-esp.mjs` | 本地虚拟 ESP + viewer | `--key` `--control` `--viewer-port` `--mode` `--decode` |
-| `tools/build-exe.ps1` | 构建两个 exe + app bundle | `-Clean` |
-| `tools/build-probe.ps1` | 构建 probe | `-Clean` |
-| `tools/flash-probe.ps1` | 烧录 probe | `-Port COMx` `-Monitor` |
 
 每个命令的完整参数、默认值、已删除参数：见 [docs/COMMANDS.md](docs/COMMANDS.md)。
+
+仓库只保留源码和运行时文件；开发用构建、测试工具放在项目外。
 
 ### 输出流程
 

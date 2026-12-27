@@ -1,9 +1,22 @@
 {
   "default": "default",
-  "profiles": {
-    "default": {
-      "label": "Default",
-      "args": []
-    }
+  "browser.launch": {
+    "default": [
+      "{{browser}}",
+      "--headless=new",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-breakpad",
+      "--disable-crash-reporter",
+      "--hide-scrollbars",
+      "--disable-background-timer-throttling",
+      "--disable-renderer-backgrounding",
+      "--disable-backgrounding-occluded-windows",
+      "--disable-ipc-flooding-protection",
+      "--mute-audio",
+      "--user-data-dir={{profile}}",
+      "--remote-debugging-port=0",
+      "{{url}}"
+    ]
   }
 }

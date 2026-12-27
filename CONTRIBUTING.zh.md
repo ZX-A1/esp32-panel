@@ -15,26 +15,19 @@
 
 ## 本地检查
 
-```powershell
-npm ci
-npm test
-```
-
-测试套件使用真实的本地套接字和命名管道；请在 Windows 上运行。
-
-固件构建（在仓库根目录下，且已导出 ESP-IDF）：
+仓库只保留运行时源码；维护者的测试和构建工具放在仓库外。基础语法检查：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\build-probe.ps1
+Get-ChildItem -File -Filter *.mjs | ForEach-Object { node --check $_.FullName }
 ```
 
 ## 拉取请求
 
 - 除非 PR 明确提议进行版本变更，否则保持 PC 侧 gateway/panel 协议与固件
   API 兼容。
-- 为行为变更添加或更新测试。
+- 行为变更请用仓库外的维护者测试套件验证。
 - 不要提交机密信息、账号密钥、`config/secret.json`、`data/`、生成的固件
-  `sdkconfig` 或已构建的二进制文件。
+  `sdkconfig` 或临时构建产物。
 - 对于协议/API 变更，请更新 `README.md` / `docs/PROJECT.md`，并说明
   迁移影响。
 - 不得向 ESP 客户端暴露原始 CDP；请改为添加带版本的 API 入口。

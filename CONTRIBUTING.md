@@ -15,26 +15,20 @@ Small, tested changes are preferred over large speculative refactors.
 
 ## Local checks
 
-```powershell
-npm ci
-npm test
-```
-
-The test suite uses real local sockets and named pipes; run it on Windows.
-
-Firmware build (from the repository root, with ESP-IDF exported):
+The repository keeps runtime source only; the maintainer's test and build
+tooling lives outside the repository. For a basic syntax check:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\build-probe.ps1
+Get-ChildItem -File -Filter *.mjs | ForEach-Object { node --check $_.FullName }
 ```
 
 ## Pull requests
 
 - Keep the PC-side gateway/panel protocol and the firmware API compatible unless
   the PR explicitly proposes a version change.
-- Add or update tests for behavior changes.
+- Verify behavior changes with the maintainer's out-of-repo test suite.
 - Do not commit secrets, account keys, `config/secret.json`, `data/`, generated
-  firmware `sdkconfig`, or built binaries.
+  firmware `sdkconfig`, or temporary build artifacts.
 - For protocol/API changes, update `README.md` / `docs/PROJECT.md` and note
   migration impact.
 - Raw CDP must not be exposed to ESP clients; add a versioned API entry instead.

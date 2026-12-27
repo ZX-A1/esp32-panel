@@ -2,6 +2,15 @@
 
 # 更新日志
 
+## 0.16.0 — 2026-12-27
+
+- 版本化 API 改为数据表驱动：`config/cdp-api.json` 按 API 名称 → mode → 有序 CDP 消息组织，支持 `{{参数}}` 占位符、`save`/`extract`、`optional`、`send` 和最终 `result` 模板；`api.mjs` 变成通用执行器
+- 浏览器控制改为完整命令表：`config/launch.json` 中 `browser.launch` → profile → 完整 argv 数组，支持 `{{browser}}`、`{{profile}}`、`{{url}}` 占位符；删除 `BASE_BROWSER_ARGS`、`suffix_args` 旧格式和 `profiles.<id>.args`
+- `page.back`/`page.forward` 简化为 `Runtime.evaluate history.back()/forward()`；`page.stop` 保持 send 模式
+- probe 增加 ST7701S LCD 驱动、本地 JPEG 解码/绘制、居中 240×427 半屏布局和 NVS session token 恢复；新增 `lcd`、`lcd-half` 视口预设
+- 从仓库移除开发用构建脚本、测试、`package-lock.json`、devDependencies 和 `.github`；开发工具移到项目外
+- 新增可直接运行的 Windows 成品压缩包和 README 中英文下载链接；仓库保留项目源码和运行时文件
+
 ## 0.15.0 — 2026-12-26
 
 - `data_token` 和 `device_badge` 合并为一个 `session_token`

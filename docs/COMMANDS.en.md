@@ -19,12 +19,12 @@ This document lists only the actual commands and parameters of the current `dev`
 | `node tools/virtual-esp.mjs` | Local virtual ESP + viewer | `--key` `--control` `--viewer-port` `--mode` `--fps` `--decode` `--badge-file` |
 | `dist/panel.exe` | Shared Node runtime | Runs `app.bundle.cjs` |
 | `dist/panel_worker.exe` | Native C worker | Same directory as panel.exe |
-| `tools/build-exe.ps1` | Build both exes + app bundle | `-Clean` |
-| `tools/build-c-worker.ps1` | Build only the C worker | None |
-| `tools/build-probe.ps1` | Build the ESP32-S3 probe | `-Clean` |
-| `tools/configure-probe.ps1` | Write the WiFi/PC address to the probe `sdkconfig` | `-Ssid` `-Password` `-PcHost` `-PcPort` `-UseTailscale`, etc. |
-| `tools/flash-probe.ps1` | Flash the probe | `-Port` `-Monitor` |
-| `tools/idf-env.ps1` | Load the ESP-IDF environment into the current PowerShell | None; must be dot-sourced |
+| `build-tools/build-exe.ps1` | Build both exes + app bundle | `-Clean` |
+| `build-tools/build-c-worker.ps1` | Build only the C worker | None |
+| `build-tools/build-probe.ps1` | Build the ESP32-S3 probe | `-Clean` |
+| `build-tools/configure-probe.ps1` | Write the WiFi/PC address to the probe `sdkconfig` | `-Ssid` `-Password` `-PcHost` `-PcPort` `-UseTailscale`, etc. |
+| `build-tools/flash-probe.ps1` | Flash the probe | `-Port` `-Monitor` |
+| `build-tools/idf-env.ps1` | Load the ESP-IDF environment into the current PowerShell | None; must be dot-sourced |
 
 ## 2. `node panel.mjs`
 
@@ -236,12 +236,12 @@ If the badge file is kept, restarting virtual-esp will reattach instead of launc
 
 | Command | Purpose | Suffixes |
 |---|---|---|
-| `tools/build-exe.ps1` | Build both exes + app bundle | `-Clean` clean and rebuild |
-| `tools/build-c-worker.ps1` | Build the C worker | None |
-| `tools/build-probe.ps1` | Build the probe | `-Clean` |
-| `tools/configure-probe.ps1` | Write WiFi / PC address / Tailscale to `sdkconfig` | see the table below |
-| `tools/flash-probe.ps1` | Flash | `-Port COMx` `-Monitor` |
-| `tools/idf-env.ps1` | Load the IDF environment | Must be dot-sourced: `. .\tools\idf-env.ps1` |
+| `build-tools/build-exe.ps1` | Build both exes + app bundle | `-Clean` clean and rebuild |
+| `build-tools/build-c-worker.ps1` | Build the C worker | None |
+| `build-tools/build-probe.ps1` | Build the probe | `-Clean` |
+| `build-tools/configure-probe.ps1` | Write WiFi / PC address / Tailscale to `sdkconfig` | see the table below |
+| `build-tools/flash-probe.ps1` | Flash | `-Port COMx` `-Monitor` |
+| `build-tools/idf-env.ps1` | Load the IDF environment | Must be dot-sourced: `. .\build-tools\idf-env.ps1` |
 | `tools/job.ps1` | Internal Job Object resource limits | `-TargetPid` `-MemoryMB` `-CpuPercent` |
 
 `configure-probe.ps1`:
@@ -281,7 +281,7 @@ The legacy application-layer encrypted data path is supported again:
 panel.exe app.bundle.cjs --role gateway ... --app-crypto on
 
 # ESP: the same account's dataSecret (64-character hex)
-.\tools\configure-probe.ps1 -Ssid ... -Password ... -PcHost <PC_IP> -PcPort 9333 -DataSecret <dataSecret>
+.\build-tools\configure-probe.ps1 -Ssid ... -Password ... -PcHost <PC_IP> -PcPort 9333 -DataSecret <dataSecret>
 ```
 
 Alternatively, put the key in `firmware/probe/data.secret` (gitignored). Encryption covers PNL1 frames and INT1 payloads; JSON control messages and `/session` remain plaintext. Exposing it directly to the public internet is still unsafe.

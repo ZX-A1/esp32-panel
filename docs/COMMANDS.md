@@ -19,12 +19,12 @@
 | `node tools/virtual-esp.mjs` | 本地虚拟 ESP + viewer | `--key` `--control` `--viewer-port` `--mode` `--fps` `--decode` `--badge-file` |
 | `dist/panel.exe` | 共享 Node 运行时 | 运行 `app.bundle.cjs` |
 | `dist/panel_worker.exe` | 原生 C worker | 与 panel.exe 同目录 |
-| `tools/build-exe.ps1` | 构建两个 exe + app bundle | `-Clean` |
-| `tools/build-c-worker.ps1` | 只构建 C worker | 无 |
-| `tools/build-probe.ps1` | 构建 ESP32-S3 probe | `-Clean` |
-| `tools/configure-probe.ps1` | 写 WiFi/PC 地址到 probe `sdkconfig` | `-Ssid` `-Password` `-PcHost` `-PcPort` `-UseTailscale` 等 |
-| `tools/flash-probe.ps1` | 烧录 probe | `-Port` `-Monitor` |
-| `tools/idf-env.ps1` | 在当前 PowerShell 加载 ESP-IDF 环境 | 无，需 dot-source |
+| `build-tools/build-exe.ps1` | 构建两个 exe + app bundle | `-Clean` |
+| `build-tools/build-c-worker.ps1` | 只构建 C worker | 无 |
+| `build-tools/build-probe.ps1` | 构建 ESP32-S3 probe | `-Clean` |
+| `build-tools/configure-probe.ps1` | 写 WiFi/PC 地址到 probe `sdkconfig` | `-Ssid` `-Password` `-PcHost` `-PcPort` `-UseTailscale` 等 |
+| `build-tools/flash-probe.ps1` | 烧录 probe | `-Port` `-Monitor` |
+| `build-tools/idf-env.ps1` | 在当前 PowerShell 加载 ESP-IDF 环境 | 无，需 dot-source |
 
 ## 2. `node panel.mjs`
 
@@ -236,12 +236,12 @@ badge 文件保留后，重启 virtual-esp 会走 reattach，而不是新建浏�
 
 | 命令 | 作用 | 后缀 |
 |---|---|---|
-| `tools/build-exe.ps1` | 构建两个 exe + app bundle | `-Clean` 清理后重建 |
-| `tools/build-c-worker.ps1` | 构建 C worker | 无 |
-| `tools/build-probe.ps1` | 构建 probe | `-Clean` |
-| `tools/configure-probe.ps1` | 写 WiFi / PC 地址 / Tailscale 到 `sdkconfig` | 见下表 |
-| `tools/flash-probe.ps1` | 烧录 | `-Port COMx` `-Monitor` |
-| `tools/idf-env.ps1` | 加载 IDF 环境 | 必须 dot-source：`. .\tools\idf-env.ps1` |
+| `build-tools/build-exe.ps1` | 构建两个 exe + app bundle | `-Clean` 清理后重建 |
+| `build-tools/build-c-worker.ps1` | 构建 C worker | 无 |
+| `build-tools/build-probe.ps1` | 构建 probe | `-Clean` |
+| `build-tools/configure-probe.ps1` | 写 WiFi / PC 地址 / Tailscale 到 `sdkconfig` | 见下表 |
+| `build-tools/flash-probe.ps1` | 烧录 | `-Port COMx` `-Monitor` |
+| `build-tools/idf-env.ps1` | 加载 IDF 环境 | 必须 dot-source：`. .\build-tools\idf-env.ps1` |
 | `tools/job.ps1` | 内部 Job Object 资源限制 | `-TargetPid` `-MemoryMB` `-CpuPercent` |
 
 `configure-probe.ps1`：
@@ -281,7 +281,7 @@ spawn 同目录 `panel.exe app.bundle.cjs --role panel`。
 panel.exe app.bundle.cjs --role gateway ... --app-crypto on
 
 # ESP：同一账号的 dataSecret（64 位 hex）
-.\tools\configure-probe.ps1 -Ssid ... -Password ... -PcHost <PC_IP> -PcPort 9333 -DataSecret <dataSecret>
+.\build-tools\configure-probe.ps1 -Ssid ... -Password ... -PcHost <PC_IP> -PcPort 9333 -DataSecret <dataSecret>
 ```
 
 也可以把密钥放进 `firmware/probe/data.secret`（gitignored）。加密范围是 PNL1 帧和 INT1 payload，JSON 控制消息/`/session` 仍是明文；公网裸暴露仍不安全。

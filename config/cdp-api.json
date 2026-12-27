@@ -1,0 +1,89 @@
+{
+  "page.navigate": {
+    "default": [
+      {
+        "method": "Page.navigate",
+        "params": { "url": "{{url}}" }
+      }
+    ],
+    "validate": { "url": "startUrl" }
+  },
+  "page.reload": {
+    "default": [
+      {
+        "method": "Page.reload",
+        "params": { "ignoreCache": "{{?ignoreCache}}" }
+      }
+    ],
+    "validate": { "ignoreCache": "boolean" }
+  },
+  "page.stop": {
+    "default": [
+      { "method": "Page.stopLoading", "send": true }
+    ],
+    "result": null
+  },
+  "page.url": {
+    "default": [
+      {
+        "method": "Runtime.evaluate",
+        "params": { "expression": "location.href", "returnByValue": true },
+        "save": "pageUrl",
+        "extract": "{{result.value}}"
+      }
+    ],
+    "result": "{{pageUrl}}"
+  },
+  "page.title": {
+    "default": [
+      {
+        "method": "Runtime.evaluate",
+        "params": { "expression": "document.title", "returnByValue": true },
+        "save": "pageTitle",
+        "extract": "{{result.value}}"
+      }
+    ],
+    "result": "{{pageTitle}}"
+  },
+  "browser.version": {
+    "default": [
+      {
+        "method": "Browser.getVersion",
+        "params": {},
+        "save": "version",
+        "extract": {
+          "protocolVersion": "{{result.protocolVersion}}",
+          "product": "{{result.product}}",
+          "revision": "{{result.revision}}",
+          "userAgent": "{{result.userAgent}}",
+          "jsVersion": "{{result.jsVersion}}"
+        }
+      }
+    ],
+    "result": {
+      "protocolVersion": "{{version.protocolVersion}}",
+      "product": "{{version.product}}",
+      "revision": "{{version.revision}}",
+      "userAgent": "{{version.userAgent}}",
+      "jsVersion": "{{version.jsVersion}}"
+    }
+  },
+  "page.back": {
+    "default": [
+      {
+        "method": "Runtime.evaluate",
+        "params": { "expression": "history.back()" }
+      }
+    ],
+    "result": null
+  },
+  "page.forward": {
+    "default": [
+      {
+        "method": "Runtime.evaluate",
+        "params": { "expression": "history.forward()" }
+      }
+    ],
+    "result": null
+  }
+}

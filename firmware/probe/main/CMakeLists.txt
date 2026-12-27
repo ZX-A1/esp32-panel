@@ -1,1 +1,1 @@
-idf_component_register(SRCS "main.c" INCLUDE_DIRS "." REQUIRES panel_client PRIV_REQUIRES esp_event esp_wifi esp_netif nvs_flash esp_timer lwip)
+idf_component_register(SRCS "main.c" "Src/lcd.c" INCLUDE_DIRS "." "Inc" REQUIRES panel_client PRIV_REQUIRES esp_event esp_wifi esp_netif nvs_flash esp_timer lwip esp_lcd esp_driver_gpio esp_driver_spi esp_driver_tsens)
