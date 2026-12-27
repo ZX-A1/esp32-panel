@@ -23,8 +23,8 @@ typedef enum {
     PANEL_CLIENT_ERROR,
 } panel_client_state_t;
 
-/* The application supplies one of these. LAN uses lwIP; Tailscale uses
- * microlink_tcp_*; the library never assumes a network stack.
+/* The application supplies one of these. A typical ESP32 implementation uses
+ * lwIP sockets; the library never assumes a specific network stack.
  *
  * connect: 0 on success, <0 on failure
  * send:    0 on success, <0 on failure
@@ -79,7 +79,7 @@ typedef struct {
 } panel_frame_timing_t;
 
 typedef struct {
-    /* Gateway control API, e.g. <PC_TAILSCALE_IP>:9333. */
+    /* Gateway control API, e.g. <PC_LAN_IP>:9333. */
     const char *control_host;
     uint16_t control_port;
     const char *auth_token;   /* account bearer key, sent as Bearer */

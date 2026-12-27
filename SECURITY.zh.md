@@ -18,7 +18,7 @@
 - 受影响的版本/提交，
 - 复现步骤，
 - 预期影响，
-- 数据端口、账号密钥或 tailnet 是否已暴露。
+- 控制/数据端口、账号密钥或 dataSecret 是否已暴露。
 
 ## 威胁模型与部署规则
 
@@ -27,25 +27,20 @@
 
 - 不要将数据端口（`9334`）或浏览器/CDP 端口直接暴露到
   公共互联网。
-- 对于远程设备，请使用私有 LAN 或 Tailscale/WireGuard tailnet。
-- 默认 gateway 模式禁用应用层 AES-GCM，并依赖
-  WireGuard/Tailscale 进行链路加密。旧版 AES-256-GCM 数据路径可
-  通过 `gateway --app-crypto on` 使用；ESP 必须使用相同的
-  `dataSecret`（`data_secret_hex` / `CONFIG_PROBE_DATA_SECRET`）。该机制仅
-  加密 PNL1 帧和 INT1 载荷；JSON 控制消息和 `/session`
-  仍为明文，因此如果没有隧道或 TLS，请不要直接暴露端口。
-  请对 `dataSecret` 和 `auth-token` 保密。
-- 可选的 PANEL2 传输会使用账户 `dataSecret` 做 HMAC-SHA256 密钥持有证明握手，
-  然后用 AES-256-GCM 记录层保护 control/data 的全部 TCP 字节。ESP 开启
-  `secure_transport` 时，gateway 应保持逐帧 `--app-crypto off` 以避免双重加密。
-  为兼容性仍接受旧明文端点；详见 [docs/SECURE-TRANSPORT.md](docs/SECURE-TRANSPORT.md)。
+- 对于远程设备，请使用私有 LAN 或可信网络。PANEL2 保护传输内容，但不能
+  替代网络隔离。
+- 控制连接和数据连接都强制使用 PANEL2：先用账户 `dataSecret` 做
+  HMAC-SHA256 密钥持有证明握手，再用 AES-256-GCM 记录层保护 control/data
+  的全部 TCP 字节。控制口 selector 是账号 token，数据口 selector 是
+  `session_token`。请对 `dataSecret` 和账号 token 保密。
+- 旧的逐帧 AES（`--app-crypto`）、Tailscale/MicroLink、明文 `/session`
+  和 `/panel?token=` 入口都已删除。`dataSecret` 是账号级共享密钥，泄露后
+  需要轮换并关闭活动会话。详见 [docs/SECURE-TRANSPORT.md](docs/SECURE-TRANSPORT.md)。
 - 请对这些文件保密，并使其不被纳入 git：
 
   ```text
-  config/secret.json
   data/control.db
   firmware/probe/sdkconfig
-  firmware/probe/tailscale.authkey
   firmware/probe/data.secret
   instances/
   ```

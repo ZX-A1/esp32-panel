@@ -34,15 +34,15 @@ Reconnect after a network drop:
 ```text
 first POST /session with key
   → session_token is returned
-  → gateway stores only its hash
+  → gateway validates the session token on reconnect
 
 reconnect POST /session with key + session_token
   → reattaches to the same panel/session
   → new session_token
   → no new browser
 
-missing/wrong badge while the session is active → 409
-session close / idle timeout → badge invalid
+missing/wrong session_token while the session is active → 409
+session close / idle timeout → session_token invalid
 ```
 
 ```text
@@ -66,7 +66,7 @@ panel.mjs          per-account Chromium/CDP/PNL1/INT1/API/ACK
 presets.mjs        fixed viewports
 api.mjs            versioned API -> CDP table
 worker/            PNG decode + dirty rect + JPEG encode
-firmware/          panel_client ESP-IDF library + probe
+firmware/          panel_client ESP-IDF component + probe example
 ```
 
 ### Repository layout
@@ -109,8 +109,10 @@ The repository contains runtime source, firmware source, configuration, document
 
 #### `firmware/`
 
-- `components/panel_client/` — reusable ESP-IDF client component: PANEL2, authentication/session tokens, frame receive/ACK, input, API and interrupt handling (`panel_client.c`, `include/panel_client.h`).
-- `probe/` — ESP32-S3 probe firmware using the client and the LCD:
+- `components/panel_client/` — **the project's ESP-IDF component**. Add it to an ESP32 application and call its C functions; it handles the PANEL2 session, frame receive/ACK, callbacks, versioned API calls, input, and display/output control (`panel_client.c`, `include/panel_client.h`). It is not a fixed firmware.
+  - Main functions: `panel_client_init`, `panel_client_open`, `panel_client_poll`, `panel_client_close`; `panel_client_send_api`, `panel_client_send_mouse`, `panel_client_send_wheel`, `panel_client_send_key`; `panel_client_set_viewport`, `panel_client_set_output_mode`, `panel_client_set_output_enabled`, `panel_client_request_keyframe`; callback setters and `panel_client_session_token` / `panel_client_set_session_token`.
+  - Full API and integration example: [panel_client README](firmware/components/panel_client/README.en.md).
+- `probe/` — reference/demo application using the component and an ST7701S LCD; useful for hardware validation and as an integration example. Applications using the component do not need to include it:
   - `main/main.c` — WiFi/client setup, session-token NVS persistence, frame receive, JPEG decode and LCD drawing.
   - `main/Src/lcd.c`, `main/Inc/lcd.h`, `main/Inc/lcdfont.h` — ST7701S LCD driver and font data.
   - `main/CMakeLists.txt`, `main/idf_component.yml`, `main/Kconfig.projbuild` — main component build, dependencies and options.
@@ -234,14 +236,19 @@ Raw CDP messages (`method`) are rejected.
 
 ### Security
 
-Use a private LAN or a Tailscale/WireGuard tailnet, or enable the legacy
-application-layer AES-256-GCM data path (`gateway --app-crypto on` plus the
-same `dataSecret` on the ESP). Do not expose control/data ports to the public
-internet without encryption: JSON control messages and `/session` remain
-plaintext even with AES data frames. The gateway defaults to application-layer
-encryption off; direct panel mode defaults it on. See [SECURITY.md](SECURITY.md).
-For the optional PANEL2 AES-256-GCM record transport (control + data TCP bytes),
-see [docs/SECURE-TRANSPORT.md](docs/SECURE-TRANSPORT.md).
+PANEL2 is mandatory on both the control and data connections. It proves
+possession of the account `dataSecret` with HMAC-SHA256, derives c2s/s2c keys
+with HKDF, and protects all HTTP/WebSocket bytes with AES-256-GCM. The control
+selector is the account token; the data selector is `session_token`.
+
+The old per-frame AES path (`--app-crypto`), Tailscale/MicroLink transport,
+plaintext `/session`, and `/panel?token=` entry points have been removed.
+Keep `dataSecret` and account tokens private. An account `dataSecret` is shared
+by all devices of that account, so a leak requires rotating it and closing
+sessions. PANEL2 is not a replacement for network isolation: use a private
+LAN/trusted network and do not expose the ports publicly without additional
+controls. See [SECURITY.md](SECURITY.md) and
+[docs/SECURE-TRANSPORT.md](docs/SECURE-TRANSPORT.md).
 
 ### Documentation
 
@@ -287,15 +294,15 @@ PC 负责浏览器、CDP、账号、会话和所有对外监听；ESP 只负责�
 ```text
 第一次 POST /session + key
   → 返回 session_token
-  → gateway 只存 badge hash
+  → gateway 在重连时校验 session_token
 
 重连 POST /session + key + session_token
   → 挂回原 panel/会话
   → 重新签发 session_token
   → 不新建浏览器
 
-会话活动期间 badge 缺失/错误 → 409
-关闭会话 / 空闲超时 → badge 失效
+会话活动期间 session_token 缺失/错误 → 409
+关闭会话 / 空闲超时 → session_token 失效
 ```
 
 ```text
@@ -318,7 +325,7 @@ panel.mjs          单账号 Chromium/CDP/PNL1/INT1/API/ACK
 presets.mjs        固定视口
 api.mjs            版本化 API -> CDP 映射
 worker/            PNG 解码 + 脏矩形 + JPEG 编码
-firmware/          panel_client ESP-IDF 库 + probe
+firmware/          panel_client ESP-IDF 组件 + probe 示例
 ```
 
 ### 仓库目录与文件说明
@@ -361,8 +368,10 @@ firmware/          panel_client ESP-IDF 库 + probe
 
 #### `firmware/`
 
-- `components/panel_client/` — 可复用的 ESP-IDF 客户端组件：PANEL2、认证/session token、帧接收/ACK、输入、API 和中断处理（`panel_client.c`、`include/panel_client.h`）。
-- `probe/` — 使用该客户端和 LCD 的 ESP32-S3 参考固件：
+- `components/panel_client/` — **项目提供的 ESP-IDF 组件**。把它加入 ESP32 应用后直接调用其中的 C 函数，由组件负责 PANEL2 会话、帧接收/ACK、回调、版本化 API、输入以及显示/输出控制（`panel_client.c`、`include/panel_client.h`）。它不是固定固件。
+  - 主要函数：`panel_client_init`、`panel_client_open`、`panel_client_poll`、`panel_client_close`；`panel_client_send_api`、`panel_client_send_mouse`、`panel_client_send_wheel`、`panel_client_send_key`；`panel_client_set_viewport`、`panel_client_set_output_mode`、`panel_client_set_output_enabled`、`panel_client_request_keyframe`；回调设置函数和 `panel_client_session_token` / `panel_client_set_session_token`。
+  - 完整 API 和接入示例：[panel_client 组件说明](firmware/components/panel_client/README.md)。
+- `probe/` — 使用该组件和 ST7701S LCD 的参考/示例应用，用于硬件验证和集成示例；使用组件的应用不需要包含它：
   - `main/main.c` — WiFi/客户端初始化、session token 的 NVS 持久化、帧接收、JPEG 解码和 LCD 绘制。
   - `main/Src/lcd.c`、`main/Inc/lcd.h`、`main/Inc/lcdfont.h` — ST7701S LCD 驱动和字体数据。
   - `main/CMakeLists.txt`、`main/idf_component.yml`、`main/Kconfig.projbuild` — main 组件构建、依赖和配置项。
@@ -484,12 +493,16 @@ ESP 直发 `method`/CDP 会被拒绝。
 
 ### 安全
 
-使用私有局域网或 Tailscale/WireGuard tailnet；也可以启用旧的应用层
-AES-256-GCM 数据加密（`gateway --app-crypto on`，ESP 配置同一个
-`dataSecret`）。即使加密数据帧，JSON 控制消息和 `/session` 仍是明文，
-不能把未加密的控制/数据端口直接暴露公网。gateway 默认关闭应用层加密；
-panel 直连默认开启。详见 [SECURITY.md](SECURITY.md)。
-可选的 PANEL2 AES-256-GCM 记录层传输（control + data 全部 TCP 字节）见
+控制连接和数据连接都强制使用 PANEL2：先通过 HMAC-SHA256 证明持有账号
+`dataSecret`，再用 HKDF 派生 c2s/s2c key，之后所有 HTTP/WebSocket 字节
+都由 AES-256-GCM 保护。控制口 selector 是账号 token，数据口 selector 是
+`session_token`。
+
+旧的逐帧 AES（`--app-crypto`）、Tailscale/MicroLink、明文 `/session` 和
+`/panel?token=` 入口都已删除。请对 `dataSecret` 和账号 token 保密；
+`dataSecret` 是账号级共享密钥，泄露后需要轮换并关闭会话。PANEL2 不能
+替代网络隔离：请使用私有局域网/可信网络，不要在没有额外保护的情况下
+直接暴露端口。详见 [SECURITY.md](SECURITY.md) 和
 [docs/SECURE-TRANSPORT.md](docs/SECURE-TRANSPORT.md)。
 
 ### 文档
