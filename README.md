@@ -1,5 +1,10 @@
 # esp32-panel
 
+[**下载最新版 / Download latest release**](release/esp32-panel-0.17.7-win-x64.zip) — `esp32-panel-0.17.7-win-x64.zip`
+
+解压后直接运行 `panel.exe`；不需要 Node.js、Python 或 C 编译器。  
+Unzip and run `panel.exe`; Node.js, Python, and the C compiler are not required.
+
 [English](#english) | [中文](#中文)
 
 ## English
@@ -12,12 +17,6 @@ only external listeners. The ESP only displays frames, sends input, and calls
 the versioned API.
 
 It is a single-PC/small-team tool, not a cloud or multi-tenant platform.
-
-### Download
-
-Ready-to-run Windows package: [esp32-panel-0.17.7-win-x64.zip](release/esp32-panel-0.17.7-win-x64.zip)
-
-Unzip it and run `panel.exe` directly. Node.js, Python, and the C compiler are not required. The archive contains `panel.exe`, `panel_worker.exe`, `app.bundle.cjs`, `config/`, and `tools/job.ps1`.
 
 ### Current contract
 
@@ -120,7 +119,7 @@ The root keeps only `README.md`, `.gitignore`, `.editorconfig`, and the project 
   - Full API and integration example: [panel_client README](firmware/components/panel_client/README.en.md).
 #### `release/`
 
-- `release/esp32-panel-0.17.7-win-x64.zip` — ready-to-run Windows package; see Download.
+- `release/esp32-panel-0.17.7-win-x64.zip` — ready-to-run Windows package; see the download link at the top.
 
 ### Quick start
 
@@ -278,12 +277,6 @@ PC 负责浏览器、CDP、账号、会话和所有对外监听；ESP 只负责�
 
 它是单机/小团队工具，不是云服务或多租户平台。
 
-### 下载
-
-可直接运行的 Windows 成品包：[esp32-panel-0.17.7-win-x64.zip](release/esp32-panel-0.17.7-win-x64.zip)
-
-解压后直接运行 `panel.exe` 即可，不需要安装 Node.js、Python 或 C 编译器。压缩包内包含 `panel.exe`、`panel_worker.exe`、`app.bundle.cjs`、`config/` 和 `tools/job.ps1`。
-
 ### 当前契约
 
 ```text
@@ -384,7 +377,7 @@ firmware/          panel_client ESP-IDF 组件
   - 完整 API 和接入示例：[panel_client 组件说明](firmware/components/panel_client/README.md)。
 #### `release/`
 
-- `release/esp32-panel-0.17.7-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
+- `release/esp32-panel-0.17.7-win-x64.zip` — 可直接运行的 Windows 成品包，见顶部下载链接。
 
 ### 快速开始
 
