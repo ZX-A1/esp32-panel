@@ -2,6 +2,14 @@
 
 # Changelog
 
+## 0.16.1 — 2026-12-27
+
+- Removed the obsolete `docs/` set and updated README, CONTRIBUTING, SECURITY, and third-party notices to match the current implementation
+- Fixed the README browser-launch section to describe `config/launch.json` (`browser.launch` complete argv) instead of the removed `suffix_args`
+- Removed the leftover ignored `config/secret.json` and obsolete `.gitignore` patterns
+- Removed legacy SEA single-executable fallback branches from the PC runtime and control CLI
+- Moved the probe + ST7701S LCD example and its build/configure/flash scripts out of the project; the repository now keeps only the `panel_client` ESP-IDF component
+
 ## 0.16.0 — 2026-12-27
 
 - Reworked versioned APIs into data tables: `config/cdp-api.json` maps API name → mode → ordered CDP messages with `{{param}}` placeholders, `save`/`extract`, `optional`, `send`, and a final `result` template; `api.mjs` is now one generic executor

@@ -4,16 +4,14 @@
 // Accounts are created here only; there is no open registration.
 import path from 'node:path';
 import { existsSync } from 'node:fs';
-import * as sea from 'node:sea';
 import { openControl } from '../control.mjs';
 
-const IS_SEA = sea.isSea();
 const SCRIPT_DIR = process.argv[1] ? path.dirname(path.resolve(process.argv[1])) : process.cwd();
 const BUNDLED = existsSync(path.join(SCRIPT_DIR, 'app.bundle.cjs'));
-const ROOT = (IS_SEA || BUNDLED)
+const ROOT = BUNDLED
   ? SCRIPT_DIR
   : (existsSync(path.join(SCRIPT_DIR, 'package.json')) ? SCRIPT_DIR : path.resolve(SCRIPT_DIR, '..'));
-const PROGRAM = (IS_SEA || BUNDLED)
+const PROGRAM = BUNDLED
   ? 'panel.exe app.bundle.cjs --role control'
   : (path.basename(process.argv[1] || '') === 'app.mjs' ? 'node app.mjs --role control' : 'node tools/control.mjs');
 

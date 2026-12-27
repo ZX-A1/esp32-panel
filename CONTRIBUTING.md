@@ -27,22 +27,20 @@ Get-ChildItem -File -Filter *.mjs | ForEach-Object { node --check $_.FullName }
 - Keep the PC-side gateway/panel protocol and the firmware API compatible unless
   the PR explicitly proposes a version change.
 - Verify behavior changes with the maintainer's out-of-repo test suite.
-- Do not commit secrets, account keys, `config/secret.json`, `data/`, generated
-  firmware `sdkconfig`, or temporary build artifacts.
-- For protocol/API changes, update `README.md` / `docs/PROJECT.md` and note
-  migration impact.
+- Do not commit secrets, account keys, `data/`, or temporary build artifacts.
+- For protocol/API changes, update `README.md` and note migration impact.
 - Raw CDP must not be exposed to ESP clients; add a versioned API entry instead.
 
 ## Code layout
 
 ```text
 control.mjs / gateway.mjs / panel.mjs   PC runtime
-presets.mjs / api.mjs                    fixed viewports and versioned API table
+api.mjs / browser.mjs / launch-profiles.mjs / presets.mjs / secure-channel.mjs
+resources.mjs / app.mjs                  API, browser, transport, limits, roles
 worker/                                  C worker and Python fallback
 firmware/components/panel_client/        ESP-IDF client library
-firmware/probe/                          board bring-up probe
-docs/                                    project memory and command reference
-test/                                    Node integration/unit tests
+config/                                  panel, browser launch and CDP API tables
+release/                                 ready-to-run Windows package
 ```
 
 ## License

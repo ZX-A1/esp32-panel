@@ -35,13 +35,11 @@
   `session_token`。请对 `dataSecret` 和账号 token 保密。
 - 旧的逐帧 AES（`--app-crypto`）、Tailscale/MicroLink、明文 `/session`
   和 `/panel?token=` 入口都已删除。`dataSecret` 是账号级共享密钥，泄露后
-  需要轮换并关闭活动会话。详见 [docs/SECURE-TRANSPORT.md](docs/SECURE-TRANSPORT.md)。
+  需要轮换并关闭活动会话。
 - 请对这些文件保密，并使其不被纳入 git：
 
   ```text
   data/control.db
-  firmware/probe/sdkconfig
-  firmware/probe/data.secret
   instances/
   ```
 

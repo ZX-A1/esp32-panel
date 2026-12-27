@@ -6,8 +6,8 @@
 下面这些 C 函数即可控制浏览器面板、接收画面和处理输入；它不是一个固定固件，
 也不绑定 LCD 驱动或具体网络实现。
 
-`firmware/probe/` 是使用本组件和 ST7701S LCD 的参考应用，仅用于硬件验证和
-接入示例，业务应用不需要包含它。
+原来配套的 probe + ST7701S LCD 示例已经移到实验文档/开发归档，不在本仓库中；
+本组件不依赖它。
 
 ## 加入 ESP-IDF 工程
 
@@ -189,5 +189,5 @@ panel_client_send_rate(&client, max_fps, t.avg_ms, t.max_ms, t.p95_ms);
 
 ## 参考应用
 
-`firmware/probe/` 展示如何把 `panel_client` 和 ST7701S LCD、WiFi transport
-组合起来使用；它的 LCD 驱动和主循环属于示例，不是本组件的依赖。
+probe 示例（组件 + ST7701S LCD + WiFi transport）已移到实验文档/开发归档，
+本仓库只保留 `panel_client` 组件；组件本身不依赖该示例。

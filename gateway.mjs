@@ -9,7 +9,6 @@ import net from 'node:net';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
-import * as sea from 'node:sea';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { DEFAULT_VIEWPORT, getViewport, listViewports } from './presets.mjs';
@@ -18,10 +17,7 @@ import { loadLaunchProfiles, getLaunchProfile, listLaunchProfiles } from './laun
 import { secureServerAccept, isSecurePrefix } from './secure-channel.mjs';
 import { randomBytes } from 'node:crypto';
 
-const EXE_ROOT = path.dirname(process.execPath);
-const IS_SEA = sea.isSea();
-const MODULE_ROOT = IS_SEA ? EXE_ROOT : path.dirname(path.resolve(process.argv[1] || '.'));
-const ROOT = IS_SEA ? EXE_ROOT : MODULE_ROOT;
+const ROOT = path.dirname(path.resolve(process.argv[1] || '.'));
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
@@ -43,12 +39,8 @@ const adjacentPanelExe = path.join(ROOT, 'panel.exe');
 const adjacentApp = path.join(ROOT, 'app.bundle.cjs');
 const defaultPanelEntry = existsSync(adjacentApp)
   ? adjacentApp
-  : ((IS_SEA || existsSync(adjacentPanelExe)) ? adjacentPanelExe : path.join(ROOT, 'panel.mjs'));
+  : (existsSync(adjacentPanelExe) ? adjacentPanelExe : path.join(ROOT, 'panel.mjs'));
 const panelEntry = path.resolve(arg('panel-entry', defaultPanelEntry));
-if (IS_SEA && !/\.exe$/i.test(panelEntry)) {
-  console.error('gateway.exe: --panel-entry must point to panel.exe');
-  process.exit(2);
-}
 const panelConfig = path.resolve(arg('config', path.join(ROOT, 'config', 'panel.json')));
 const instanceRoot = path.resolve(arg('instances', path.join(ROOT, 'instances')));
 const defaultPreset = arg('preset', DEFAULT_VIEWPORT);

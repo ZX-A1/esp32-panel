@@ -7,9 +7,9 @@ ESP32 application and call the C functions below to control the browser panel,
 receive frames, and handle input. It is not a fixed firmware and is not tied to
 an LCD driver or a particular network stack.
 
-`firmware/probe/` is a reference application using this component and an
-ST7701S LCD. It is only for hardware validation and integration examples;
-applications using the component do not need to include it.
+The former probe + ST7701S LCD example has moved to the experiment
+documentation/development archive and is not in this repository. This
+component does not depend on it.
 
 ## Add to an ESP-IDF project
 
@@ -203,6 +203,6 @@ require a prior measurement.
 
 ## Reference application
 
-`firmware/probe/` shows how to combine `panel_client` with the ST7701S LCD,
-WiFi transport, and a main loop. Its LCD driver and application loop are
-examples, not dependencies of this component.
+The probe example (component + ST7701S LCD + WiFi transport) has moved to the
+experiment documentation/development archive. This repository keeps only the
+`panel_client` component, which does not depend on that example.

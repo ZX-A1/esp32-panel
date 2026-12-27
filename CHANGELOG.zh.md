@@ -2,6 +2,14 @@
 
 # 更新日志
 
+## 0.16.1 — 2026-12-27
+
+- 删除过期的 `docs/` 文档集，更新 README、CONTRIBUTING、SECURITY 和第三方声明，使其与当前实现一致
+- 修正 README 的浏览器启动配置说明：改为 `config/launch.json` 的 `browser.launch` 完整 argv，不再写已删除的 `suffix_args`
+- 删除遗留的本地忽略文件 `config/secret.json` 和过时的 `.gitignore` 规则
+- 删除 PC 运行时和控制 CLI 中旧的 SEA 单文件打包兼容分支
+- 将 probe + ST7701S LCD 示例及其构建/配置/烧录脚本移出项目；仓库现在只保留 `panel_client` ESP-IDF 组件
+
 ## 0.16.0 — 2026-12-27
 
 - 版本化 API 改为数据表驱动：`config/cdp-api.json` 按 API 名称 → mode → 有序 CDP 消息组织，支持 `{{参数}}` 占位符、`save`/`extract`、`optional`、`send` 和最终 `result` 模板；`api.mjs` 变成通用执行器

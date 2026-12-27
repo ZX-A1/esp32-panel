@@ -1,29 +1,17 @@
 // Windows Job Object hard limits for the whole project (Node + browser tree).
 // Admin sets them on the command line; there is intentionally no manager UI.
 import { spawn } from 'node:child_process';
-import crypto from 'node:crypto';
-import os from 'node:os';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as sea from 'node:sea';
 
 const MODULE_FILE = typeof __filename !== 'undefined' ? __filename : fileURLToPath(import.meta.url);
 const MODULE_ROOT = path.dirname(MODULE_FILE);
 const EXE_ROOT = path.dirname(process.execPath);
-const ROOT = sea.isSea() || existsSync(path.join(EXE_ROOT, 'tools', 'job.ps1')) ? EXE_ROOT : MODULE_ROOT;
+const ROOT = existsSync(path.join(EXE_ROOT, 'tools', 'job.ps1')) ? EXE_ROOT : MODULE_ROOT;
 
 function jobScript() {
-  const external = path.join(ROOT, 'tools', 'job.ps1');
-  if (existsSync(external)) return external;
-  if (!sea.isSea()) return external;
-  const bytes = Buffer.from(sea.getAsset('job.ps1'));
-  const hash = crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 16);
-  const dir = path.join(os.tmpdir(), 'esp32-panel');
-  mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `job_${hash}.ps1`);
-  if (!existsSync(file)) writeFileSync(file, bytes);
-  return file;
+  return path.join(ROOT, 'tools', 'job.ps1');
 }
 
 export function validateLimits({ memoryMB = 0, cpuPercent = 0 }) {

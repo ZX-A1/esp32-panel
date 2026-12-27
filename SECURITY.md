@@ -37,14 +37,11 @@ public multi-tenant service.
 - The legacy per-frame AES path (`--app-crypto`), Tailscale/MicroLink transport,
   plaintext `/session`, and `/panel?token=` entry points have been removed.
   An account `dataSecret` is shared by all devices of that account; rotate it
-  and close active sessions if it leaks. See
-  [docs/SECURE-TRANSPORT.md](docs/SECURE-TRANSPORT.md).
+  and close active sessions if it leaks.
 - Keep these files private and out of git:
 
   ```text
   data/control.db
-  firmware/probe/sdkconfig
-  firmware/probe/data.secret
   instances/
   ```
 

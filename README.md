@@ -15,7 +15,7 @@ It is a single-PC/small-team tool, not a cloud or multi-tenant platform.
 
 ### Download
 
-Ready-to-run Windows package: [esp32-panel-0.16.0-win-x64.zip](release/esp32-panel-0.16.0-win-x64.zip)
+Ready-to-run Windows package: [esp32-panel-0.16.1-win-x64.zip](release/esp32-panel-0.16.1-win-x64.zip)
 
 Unzip it and run `panel.exe` directly. Node.js, Python, and the C compiler are not required. The archive contains `panel.exe`, `panel_worker.exe`, `app.bundle.cjs`, `config/`, and `tools/job.ps1`.
 
@@ -66,7 +66,7 @@ panel.mjs          per-account Chromium/CDP/PNL1/INT1/API/ACK
 presets.mjs        fixed viewports
 api.mjs            versioned API -> CDP table
 worker/            PNG decode + dirty rect + JPEG encode
-firmware/          panel_client ESP-IDF component + probe example
+firmware/          panel_client ESP-IDF component
 ```
 
 ### Repository layout
@@ -112,19 +112,9 @@ The repository contains runtime source, firmware source, configuration, document
 - `components/panel_client/` — **the project's ESP-IDF component**. Add it to an ESP32 application and call its C functions; it handles the PANEL2 session, frame receive/ACK, callbacks, versioned API calls, input, and display/output control (`panel_client.c`, `include/panel_client.h`). It is not a fixed firmware.
   - Main functions: `panel_client_init`, `panel_client_open`, `panel_client_poll`, `panel_client_close`; `panel_client_send_api`, `panel_client_send_mouse`, `panel_client_send_wheel`, `panel_client_send_key`; `panel_client_set_viewport`, `panel_client_set_output_mode`, `panel_client_set_output_enabled`, `panel_client_request_keyframe`; callback setters and `panel_client_session_token` / `panel_client_set_session_token`.
   - Full API and integration example: [panel_client README](firmware/components/panel_client/README.en.md).
-- `probe/` — reference/demo application using the component and an ST7701S LCD; useful for hardware validation and as an integration example. Applications using the component do not need to include it:
-  - `main/main.c` — WiFi/client setup, session-token NVS persistence, frame receive, JPEG decode and LCD drawing.
-  - `main/Src/lcd.c`, `main/Inc/lcd.h`, `main/Inc/lcdfont.h` — ST7701S LCD driver and font data.
-  - `main/CMakeLists.txt`, `main/idf_component.yml`, `main/Kconfig.projbuild` — main component build, dependencies and options.
-  - `CMakeLists.txt`, `partitions.csv`, `sdkconfig.defaults`, `dependencies.lock` — probe project configuration and dependency lock.
+#### `release/`
 
-#### `docs/` and `release/`
-
-- `docs/README.md` — documentation index.
-- `docs/COMMANDS.md` / `docs/COMMANDS.en.md` — command reference.
-- `docs/PROJECT.md` / `docs/PROJECT.en.md` — project background and contracts.
-- `docs/SECURE-TRANSPORT.md` — PANEL2 transport details.
-- `release/esp32-panel-0.16.0-win-x64.zip` — ready-to-run Windows package; see Download.
+- `release/esp32-panel-0.16.1-win-x64.zip` — ready-to-run Windows package; see Download.
 
 ### Quick start
 
@@ -168,8 +158,6 @@ Runtime still requires Edge/Chromium, but no Node/Python/compiler installation.
 | `panel.exe app.bundle.cjs --role control` | local account admin | `create-account` `set-password` `list-accounts` ... |
 | `node tools/control.mjs` | local account admin | `create-account` `set-password` `list-accounts` ... |
 
-Full command and flag reference: [docs/COMMANDS.md](docs/COMMANDS.md).
-
 The repository keeps source code and runtime files. Assistant-owned build and test tooling is kept outside the project.
 
 ### Output flow
@@ -196,18 +184,23 @@ A session with no data socket for `idle-timeout-sec` is closed by the gateway.
 
 ### Launch arguments and viewport
 
-Operator-only launch suffix:
+The controller-owned browser launch table is `config/launch.json`:
 
 ```json
 {
-  "suffix_args": ["--disable-gpu"]
+  "default": "default",
+  "browser.launch": {
+    "default": ["{{browser}}", "--headless=new", "{{profile}}", "{{url}}"]
+  }
 }
 ```
 
-ESP cannot pass or read it. The viewport is separate:
+Each `browser.launch` entry is a complete argv array; `{{browser}}`,
+`{{profile}}`, and `{{url}}` are resolved by the PC before starting Chromium.
+ESP cannot pass or read the launch table. The viewport is separate:
 
 ```text
-initial:  --preset panel|desktop|wide
+initial:  --preset panel|desktop|wide|lcd|lcd-half
 runtime:  panel.set_viewport
 ```
 
@@ -247,15 +240,14 @@ Keep `dataSecret` and account tokens private. An account `dataSecret` is shared
 by all devices of that account, so a leak requires rotating it and closing
 sessions. PANEL2 is not a replacement for network isolation: use a private
 LAN/trusted network and do not expose the ports publicly without additional
-controls. See [SECURITY.md](SECURITY.md) and
-[docs/SECURE-TRANSPORT.md](docs/SECURE-TRANSPORT.md).
+controls. See [SECURITY.md](SECURITY.md).
 
 ### Documentation
 
-- [Documentation index / language guide](docs/README.md)
-- [Command reference](docs/COMMANDS.en.md)
-- [Project memory](docs/PROJECT.en.md)
 - [Panel client component](firmware/components/panel_client/README.en.md)
+- [Security policy](SECURITY.md)
+- [Contributing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
 
 ### License
 
@@ -275,7 +267,7 @@ PC 负责浏览器、CDP、账号、会话和所有对外监听；ESP 只负责�
 
 ### 下载
 
-可直接运行的 Windows 成品包：[esp32-panel-0.16.0-win-x64.zip](release/esp32-panel-0.16.0-win-x64.zip)
+可直接运行的 Windows 成品包：[esp32-panel-0.16.1-win-x64.zip](release/esp32-panel-0.16.1-win-x64.zip)
 
 解压后直接运行 `panel.exe` 即可，不需要安装 Node.js、Python 或 C 编译器。压缩包内包含 `panel.exe`、`panel_worker.exe`、`app.bundle.cjs`、`config/` 和 `tools/job.ps1`。
 
@@ -325,7 +317,7 @@ panel.mjs          单账号 Chromium/CDP/PNL1/INT1/API/ACK
 presets.mjs        固定视口
 api.mjs            版本化 API -> CDP 映射
 worker/            PNG 解码 + 脏矩形 + JPEG 编码
-firmware/          panel_client ESP-IDF 组件 + probe 示例
+firmware/          panel_client ESP-IDF 组件
 ```
 
 ### 仓库目录与文件说明
@@ -371,19 +363,9 @@ firmware/          panel_client ESP-IDF 组件 + probe 示例
 - `components/panel_client/` — **项目提供的 ESP-IDF 组件**。把它加入 ESP32 应用后直接调用其中的 C 函数，由组件负责 PANEL2 会话、帧接收/ACK、回调、版本化 API、输入以及显示/输出控制（`panel_client.c`、`include/panel_client.h`）。它不是固定固件。
   - 主要函数：`panel_client_init`、`panel_client_open`、`panel_client_poll`、`panel_client_close`；`panel_client_send_api`、`panel_client_send_mouse`、`panel_client_send_wheel`、`panel_client_send_key`；`panel_client_set_viewport`、`panel_client_set_output_mode`、`panel_client_set_output_enabled`、`panel_client_request_keyframe`；回调设置函数和 `panel_client_session_token` / `panel_client_set_session_token`。
   - 完整 API 和接入示例：[panel_client 组件说明](firmware/components/panel_client/README.md)。
-- `probe/` — 使用该组件和 ST7701S LCD 的参考/示例应用，用于硬件验证和集成示例；使用组件的应用不需要包含它：
-  - `main/main.c` — WiFi/客户端初始化、session token 的 NVS 持久化、帧接收、JPEG 解码和 LCD 绘制。
-  - `main/Src/lcd.c`、`main/Inc/lcd.h`、`main/Inc/lcdfont.h` — ST7701S LCD 驱动和字体数据。
-  - `main/CMakeLists.txt`、`main/idf_component.yml`、`main/Kconfig.projbuild` — main 组件构建、依赖和配置项。
-  - `CMakeLists.txt`、`partitions.csv`、`sdkconfig.defaults`、`dependencies.lock` — probe 工程配置和依赖锁文件。
+#### `release/`
 
-#### `docs/` 与 `release/`
-
-- `docs/README.md` — 文档索引。
-- `docs/COMMANDS.md` / `docs/COMMANDS.en.md` — 命令速查。
-- `docs/PROJECT.md` / `docs/PROJECT.en.md` — 项目背景和契约。
-- `docs/SECURE-TRANSPORT.md` — PANEL2 传输细节。
-- `release/esp32-panel-0.16.0-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
+- `release/esp32-panel-0.16.1-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
 
 ### 快速开始
 
@@ -427,8 +409,6 @@ Edge/Chromium，但不需要安装 Node、Python 或编译器。
 | `panel.exe app.bundle.cjs --role control` | 本地账号管理 | `create-account` `set-password` `list-accounts` 等 |
 | `node tools/control.mjs` | 本地账号管理 | `create-account` `set-password` `list-accounts` 等 |
 
-每个命令的完整参数、默认值、已删除参数：见 [docs/COMMANDS.md](docs/COMMANDS.md)。
-
 仓库只保留源码和运行时文件；开发用构建、测试工具放在项目外。
 
 ### 输出流程
@@ -454,18 +434,22 @@ full frame 的 ACK 在 `ack_timeout_ms`（默认 30000ms）内没有返回时，
 
 ### 启动参数与视口
 
-控制者专用后缀文件：
+控制者维护的浏览器启动表是 `config/launch.json`：
 
 ```json
 {
-  "suffix_args": ["--disable-gpu"]
+  "default": "default",
+  "browser.launch": {
+    "default": ["{{browser}}", "--headless=new", "{{profile}}", "{{url}}"]
+  }
 }
 ```
 
-ESP 不能传、不能读。视口独立：
+每个 `browser.launch` 条目是一组完整 argv；`{{browser}}`、`{{profile}}`、
+`{{url}}` 由 PC 在启动 Chromium 前解析。ESP 不能传、不能读启动表。视口独立：
 
 ```text
-初始：--preset panel|desktop|wide
+初始：--preset panel|desktop|wide|lcd|lcd-half
 运行中：panel.set_viewport
 ```
 
@@ -502,15 +486,14 @@ ESP 直发 `method`/CDP 会被拒绝。
 `/panel?token=` 入口都已删除。请对 `dataSecret` 和账号 token 保密；
 `dataSecret` 是账号级共享密钥，泄露后需要轮换并关闭会话。PANEL2 不能
 替代网络隔离：请使用私有局域网/可信网络，不要在没有额外保护的情况下
-直接暴露端口。详见 [SECURITY.md](SECURITY.md) 和
-[docs/SECURE-TRANSPORT.md](docs/SECURE-TRANSPORT.md)。
+直接暴露端口。详见 [SECURITY.md](SECURITY.md)。
 
 ### 文档
 
-- [文档索引与语言约定](docs/README.md)
-- [项目记忆](docs/PROJECT.md)
-- [命令速查](docs/COMMANDS.md)
 - [panel_client 组件](firmware/components/panel_client/README.md)
+- [安全策略](SECURITY.zh.md)
+- [贡献指南](CONTRIBUTING.zh.md)
+- [更新日志](CHANGELOG.zh.md)
 
 ### 许可证
 

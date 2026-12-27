@@ -10,7 +10,6 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as sea from 'node:sea';
 import { launchBrowser } from './browser.mjs';
 import { applyResourceLimits } from './resources.mjs';
 import { DEFAULT_VIEWPORT, getViewport } from './presets.mjs';
@@ -23,9 +22,9 @@ import {
 const MODULE_FILE = typeof __filename !== 'undefined' ? __filename : fileURLToPath(import.meta.url);
 const MODULE_ROOT = path.dirname(MODULE_FILE);
 const EXE_ROOT = path.dirname(process.execPath);
-const IS_SEA = path.basename(process.execPath).toLowerCase() === 'panel.exe';
-const ROOT = IS_SEA || existsSync(path.join(EXE_ROOT, 'config', 'panel.json')) ? EXE_ROOT : MODULE_ROOT;
-const RUN_MAIN = IS_SEA || process.env.PANEL_ROLE === 'panel'
+const PACKAGED = path.basename(process.execPath).toLowerCase() === 'panel.exe';
+const ROOT = PACKAGED || existsSync(path.join(EXE_ROOT, 'config', 'panel.json')) ? EXE_ROOT : MODULE_ROOT;
+const RUN_MAIN = PACKAGED || process.env.PANEL_ROLE === 'panel'
   || /panel(\.bundle)?\.(mjs|cjs)$/.test(process.argv[1] || '');
 const DEFAULTS = {
   quality: 70, fps: 30,
@@ -62,17 +61,8 @@ export function wantsInterrupt(msg) {
 }
 
 export function loadConfig(file) {
-  let raw;
-  if (existsSync(file)) {
-    raw = readFileSync(file, 'utf8');
-  } else if (sea.isSea()) {
-    try {
-      raw = Buffer.from(sea.getAsset('panel.json')).toString('utf8');
-    } catch {
-      raw = null;
-    }
-  }
-  if (!raw) throw new Error(`config not found: ${file}`);
+  if (!existsSync(file)) throw new Error(`config not found: ${file}`);
+  const raw = readFileSync(file, 'utf8');
   return { ...DEFAULTS, ...JSON.parse(raw) };
 }
 
@@ -238,7 +228,7 @@ async function main() {
   const profileDir = configuredProfile
     || mkdtempSync(path.join(os.tmpdir(), 'esp32-panel-profile-'));
   const python = arg('python', process.env.PANEL_PYTHON || 'python');
-  const hasCWorker = sea.isSea() || Boolean(findCWorker());
+  const hasCWorker = Boolean(findCWorker());
   const compute = String(arg('compute', hasCWorker ? 'c' : 'python')).toLowerCase();
   if (compute !== 'python' && compute !== 'c') throw new Error('--compute must be python or c');
   let fixedMode = false; // fixed output is opt-in via API only

@@ -26,22 +26,20 @@ Get-ChildItem -File -Filter *.mjs | ForEach-Object { node --check $_.FullName }
 - 除非 PR 明确提议进行版本变更，否则保持 PC 侧 gateway/panel 协议与固件
   API 兼容。
 - 行为变更请用仓库外的维护者测试套件验证。
-- 不要提交机密信息、账号密钥、`config/secret.json`、`data/`、生成的固件
-  `sdkconfig` 或临时构建产物。
-- 对于协议/API 变更，请更新 `README.md` / `docs/PROJECT.md`，并说明
-  迁移影响。
+- 不要提交机密信息、账号密钥、`data/` 或临时构建产物。
+- 对于协议/API 变更，请更新 `README.md`，并说明迁移影响。
 - 不得向 ESP 客户端暴露原始 CDP；请改为添加带版本的 API 入口。
 
 ## 代码布局
 
 ```text
 control.mjs / gateway.mjs / panel.mjs   PC 运行时
-presets.mjs / api.mjs                   固定视口与版本化 API 表
+api.mjs / browser.mjs / launch-profiles.mjs / presets.mjs / secure-channel.mjs
+resources.mjs / app.mjs                  API、浏览器、传输、限制和角色
 worker/                                  C worker 与 Python 回退实现
 firmware/components/panel_client/        ESP-IDF 客户端库
-firmware/probe/                          板级启动验证 probe
-docs/                                    项目记忆与命令参考
-test/                                    Node 集成/单元测试
+config/                                  面板、浏览器启动和 CDP API 表
+release/                                 可直接运行的 Windows 成品包
 ```
 
 ## 许可证
