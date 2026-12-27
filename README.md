@@ -69,6 +69,61 @@ worker/            PNG decode + dirty rect + JPEG encode
 firmware/          panel_client ESP-IDF library + probe
 ```
 
+### Repository layout
+
+The repository contains runtime source, firmware source, configuration, documentation, and the release archive. Development-only build/test scripts and test data are kept outside the repository.
+
+#### Root modules
+
+- `panel.mjs` — single-user panel: launches Chromium, owns the CDP connection, frame diff/JPEG/ACK pipeline, input, API execution and the `/panel` WebSocket.
+- `gateway.mjs` — multi-account gateway: control/data ports, PANEL2, login/session management and one isolated panel child per account.
+- `control.mjs` — SQLite account storage, scrypt password checks and HMAC account-token issuing/verification.
+- `secure-channel.mjs` — PANEL2 handshake, HKDF key derivation and AES-256-GCM record layer.
+- `api.mjs` — loads `config/cdp-api.json`, lists supported APIs and executes API → mode → CDP messages with placeholders, save/extract and final result templates.
+- `browser.mjs` — finds Edge/Chrome, expands the browser launch table into argv and starts the browser debugging endpoint.
+- `launch-profiles.mjs` — loads and validates the browser control table in `config/launch.json`.
+- `presets.mjs` — fixed viewport presets (`panel`, `desktop`, `wide`, `lcd`, `lcd-half`).
+- `resources.mjs` — optional Windows Job Object memory/CPU limits implemented with `tools/job.ps1`.
+- `app.mjs` — packaged entry point; `--role panel|gateway|control` dispatches to the three roles.
+- `package.json` — package metadata and `start`, `gateway`, `control` scripts; runtime code uses Node.js built-ins.
+- `.gitignore`, `.editorconfig`, `README.md`, `CHANGELOG*.md`, `CONTRIBUTING*.md`, `SECURITY*.md`, `THIRD_PARTY_NOTICES*.md`, `LICENSE` — repository settings and documentation.
+
+#### `config/`
+
+- `panel.json` — panel defaults such as quality, FPS and ACK/dirty-rectangle thresholds.
+- `launch.json` — browser control table: default profile plus `browser.launch` profiles, each a complete argv array.
+- `cdp-api.json` — versioned CDP API table: API name → mode → ordered CDP messages, placeholders, `save`/`extract`/`optional`/`send`, parameter validation and final `result` template.
+
+#### `tools/`
+
+- `control.mjs` — local account administration CLI.
+- `job.ps1` — Windows Job Object helper used only when resource limits are requested.
+
+#### `worker/`
+
+- `panel_worker.c` — native worker: PNG decode, dirty-rectangle diff and JPEG encode.
+- `panel_worker.exe` — compiled native worker used at runtime and included in the release archive.
+- `panel_worker.py` — Python fallback (`--compute python`) for development.
+- `requirements.txt` — Python fallback dependencies.
+- `third_party/stb_image.h`, `third_party/stb_image_write.h` — third-party image libraries.
+
+#### `firmware/`
+
+- `components/panel_client/` — reusable ESP-IDF client component: PANEL2, authentication/session tokens, frame receive/ACK, input, API and interrupt handling (`panel_client.c`, `include/panel_client.h`).
+- `probe/` — ESP32-S3 probe firmware using the client and the LCD:
+  - `main/main.c` — WiFi/client setup, session-token NVS persistence, frame receive, JPEG decode and LCD drawing.
+  - `main/Src/lcd.c`, `main/Inc/lcd.h`, `main/Inc/lcdfont.h` — ST7701S LCD driver and font data.
+  - `main/CMakeLists.txt`, `main/idf_component.yml`, `main/Kconfig.projbuild` — main component build, dependencies and options.
+  - `CMakeLists.txt`, `partitions.csv`, `sdkconfig.defaults`, `dependencies.lock` — probe project configuration and dependency lock.
+
+#### `docs/` and `release/`
+
+- `docs/README.md` — documentation index.
+- `docs/COMMANDS.md` / `docs/COMMANDS.en.md` — command reference.
+- `docs/PROJECT.md` / `docs/PROJECT.en.md` — project background and contracts.
+- `docs/SECURE-TRANSPORT.md` — PANEL2 transport details.
+- `release/esp32-panel-0.16.0-win-x64.zip` — ready-to-run Windows package; see Download.
+
 ### Quick start
 
 Requirements:
@@ -265,6 +320,61 @@ api.mjs            版本化 API -> CDP 映射
 worker/            PNG 解码 + 脏矩形 + JPEG 编码
 firmware/          panel_client ESP-IDF 库 + probe
 ```
+
+### 仓库目录与文件说明
+
+仓库只保留运行时源码、固件源码、配置、文档和成品压缩包；构建脚本、测试和测试数据不放进仓库。
+
+#### 根目录模块
+
+- `panel.mjs` — 单用户 panel：启动 Chromium，管理 CDP 连接、帧差异/JPEG/ACK、输入、API 执行和 `/panel` WebSocket。
+- `gateway.mjs` — 多账号 gateway：控制口/数据口、PANEL2、登录会话管理，并为每个账号启动隔离的 panel 子进程。
+- `control.mjs` — SQLite 账号存储、scrypt 密码校验、HMAC 账号 token 签发/验证。
+- `secure-channel.mjs` — PANEL2 握手、HKDF 派生和 AES-256-GCM 记录层。
+- `api.mjs` — 加载 `config/cdp-api.json`，列出支持的 API，并执行“API → mode → CDP 消息”，处理占位符、save/extract 和最终 result 模板。
+- `browser.mjs` — 查找 Edge/Chrome，把浏览器控制表展开成 argv，启动浏览器调试端点。
+- `launch-profiles.mjs` — 读取并校验 `config/launch.json` 浏览器控制表。
+- `presets.mjs` — 固定视口预设（`panel`、`desktop`、`wide`、`lcd`、`lcd-half`）。
+- `resources.mjs` — 可选的 Windows Job Object 内存/CPU 限制，底层调用 `tools/job.ps1`。
+- `app.mjs` — 打包入口；`--role panel|gateway|control` 分发到三个角色。
+- `package.json` — 包信息和 `start`、`gateway`、`control` 脚本；运行时代码只用 Node.js 内置模块。
+- `.gitignore`、`.editorconfig`、`README.md`、`CHANGELOG*.md`、`CONTRIBUTING*.md`、`SECURITY*.md`、`THIRD_PARTY_NOTICES*.md`、`LICENSE` — 仓库设置和文档。
+
+#### `config/`
+
+- `panel.json` — panel 默认参数，例如质量、FPS、ACK/脏矩形阈值。
+- `launch.json` — 浏览器控制表：默认 profile 和 `browser.launch` 下的各个 profile，每个 profile 是一组完整 argv。
+- `cdp-api.json` — 版本化 CDP API 表：API 名称 → mode → 有序 CDP 消息，支持占位符、`save`/`extract`/`optional`/`send`、参数校验和最终 `result` 模板。
+
+#### `tools/`
+
+- `control.mjs` — 本地账号管理命令行工具。
+- `job.ps1` — 仅在需要资源限制时使用的 Windows Job Object 辅助脚本。
+
+#### `worker/`
+
+- `panel_worker.c` — 原生 worker：PNG 解码、脏矩形比较、JPEG 编码。
+- `panel_worker.exe` — 编译好的原生 worker，运行时使用，并打包进 release。
+- `panel_worker.py` — 开发用 Python 后备实现（`--compute python`）。
+- `requirements.txt` — Python 后备实现的依赖。
+- `third_party/stb_image.h`、`third_party/stb_image_write.h` — 第三方图像库。
+
+#### `firmware/`
+
+- `components/panel_client/` — 可复用的 ESP-IDF 客户端组件：PANEL2、认证/session token、帧接收/ACK、输入、API 和中断处理（`panel_client.c`、`include/panel_client.h`）。
+- `probe/` — 使用该客户端和 LCD 的 ESP32-S3 参考固件：
+  - `main/main.c` — WiFi/客户端初始化、session token 的 NVS 持久化、帧接收、JPEG 解码和 LCD 绘制。
+  - `main/Src/lcd.c`、`main/Inc/lcd.h`、`main/Inc/lcdfont.h` — ST7701S LCD 驱动和字体数据。
+  - `main/CMakeLists.txt`、`main/idf_component.yml`、`main/Kconfig.projbuild` — main 组件构建、依赖和配置项。
+  - `CMakeLists.txt`、`partitions.csv`、`sdkconfig.defaults`、`dependencies.lock` — probe 工程配置和依赖锁文件。
+
+#### `docs/` 与 `release/`
+
+- `docs/README.md` — 文档索引。
+- `docs/COMMANDS.md` / `docs/COMMANDS.en.md` — 命令速查。
+- `docs/PROJECT.md` / `docs/PROJECT.en.md` — 项目背景和契约。
+- `docs/SECURE-TRANSPORT.md` — PANEL2 传输细节。
+- `release/esp32-panel-0.16.0-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
 
 ### 快速开始
 
