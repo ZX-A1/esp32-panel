@@ -20,7 +20,6 @@ import {
   buildFrame, buildInterrupt, isSmallRectFrame, createFrameOutput,
 } from './frame-output.mjs';
 import { applyResourceLimits } from './resources.mjs';
-import { DEFAULT_VIEWPORT, getViewport } from './presets.mjs';
 
 const MODULE_FILE = typeof __filename !== 'undefined' ? __filename : fileURLToPath(import.meta.url);
 const MODULE_ROOT = path.dirname(MODULE_FILE);
@@ -173,27 +172,9 @@ async function main() {
   const tempProfile = !configuredProfile;
   const profileDir = configuredProfile
     || mkdtempSync(path.join(os.tmpdir(), 'esp32-panel-profile-'));
-  let viewportSpec;
-  try {
-    viewportSpec = getViewport(arg('preset', DEFAULT_VIEWPORT));
-  } catch (err) {
-    throw new Error(`${err.message}; use --preset panel|desktop|wide`);
-  }
   const launchConfig = path.resolve(arg('launch-config', path.join(ROOT, 'config', 'launch.json')));
   const launchProfiles = loadLaunchProfiles(launchConfig);
   const launchProfile = getLaunchProfile(launchProfiles, arg('launch-profile', launchProfiles.default));
-  const preset = Object.freeze({
-    id: viewportSpec.id,
-    label: viewportSpec.label,
-    viewport: Object.freeze({
-      width: viewportSpec.width,
-      height: viewportSpec.height,
-      deviceScaleFactor: viewportSpec.deviceScaleFactor,
-      mobile: viewportSpec.mobile,
-    }),
-  });
-  const browserWidth = preset.viewport.width;
-  const browserHeight = preset.viewport.height;
   const browserPath = arg('browser', '');
   const startUrl = arg('url', 'about:blank');
   const limits = await applyResourceLimits({
@@ -209,19 +190,14 @@ async function main() {
       upstreamUrl = await resolveUpstream(remote);
     } else {
       browser = await launchBrowser({
-        root: ROOT, executable: browserPath, preset,
+        root: ROOT, executable: browserPath,
         url: startUrl, profileDir, command: launchProfile.command,
       });
       upstreamUrl = browser.ws;
-      console.log(`browser: pid=${browser.pid} viewport=${preset.id} size=${browserWidth}x${browserHeight} exe=${browser.exe}`);
+      console.log(`browser: pid=${browser.pid} exe=${browser.exe}`);
     }
   }
-  let viewport = {
-    width: preset.viewport.width,
-    height: preset.viewport.height,
-    deviceScaleFactor: preset.viewport.deviceScaleFactor,
-    mobile: preset.viewport.mobile,
-  };
+  let viewport = { width: 0, height: 0, deviceScaleFactor: 1, mobile: false };
   let lastFrame = null;
   let client = null;
   let cdp = null;
@@ -276,7 +252,7 @@ async function main() {
       res.end(JSON.stringify({
         ok: true, streaming: out.streaming, client: Boolean(client), viewport,
         launch_profile: launchProfile.id,
-        preset: preset.id, api_version: apiVersion, api_versions: API_VERSIONS,
+        api_version: apiVersion, api_versions: API_VERSIONS,
         cdp_version: cdpVersion, cdp_versions: CDP_VERSIONS,
         hello_seen: helloSeen,
         fixed_mode: out.fixed_mode, fixed_target_fps: out.fixed_target_fps,
@@ -285,7 +261,6 @@ async function main() {
         ack_timeout_fail_count: out.ack_timeout_fail_count,
         image_enabled: out.image_enabled,
         image_mode: out.image_mode,
-        viewport_preset: preset.id,
         rate_hint: rateHint,
         in_flight: out.in_flight,
         limits, browser_pid: browser?.pid || null,
@@ -719,7 +694,6 @@ async function main() {
   }
   send('Page.enable');
   await detectCdpVersion();
-  await applyViewport(preset.viewport);
   await loadViewport();
   const onListen = () => {
     const addr = server.address();
@@ -762,7 +736,6 @@ async function main() {
     const out = output.snapshot();
     sendInterrupt(INTERRUPT_PROJECT, 'panel_ready', {
       width: viewport.width, height: viewport.height, fps: config.fps,
-      preset: preset.id,
       image_enabled: out.image_enabled, image_mode: out.image_mode,
       api_versions: API_VERSIONS, api_version: DEFAULT_API_VERSION,
       cdp_version: cdpVersion, cdp_versions: CDP_VERSIONS,

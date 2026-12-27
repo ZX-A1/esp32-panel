@@ -2,6 +2,11 @@
 
 # Changelog
 
+## 0.17.6 — 2026-12-27
+
+- Removed the obsolete named viewport presets (`presets.mjs`, `--preset`, gateway `preset` fields and `/presets` endpoint)
+- The viewport is now controlled only through the versioned `panel.set_viewport` API; the browser starts with its default viewport until the ESP sets it
+
 ## 0.17.5 — 2026-12-27
 
 - Renamed the browser layer's role to browser lifecycle management and communication

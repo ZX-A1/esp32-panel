@@ -16,8 +16,8 @@ const CANDIDATES = [
   'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
 ];
 
-// Fixed launch surface. Presets/options choose the viewport; Chromium switches
-// are only taken from the full command table in config/launch.json.
+// Browser launch options come only from the full command table in
+// config/launch.json. The viewport is set at runtime through panel.set_viewport.
 export function validateStartUrl(url) {
   if (url === 'about:blank') return url;
   if (!/^https?:\/\//i.test(url)) throw new Error('start URL must be http(s):// or about:blank');
@@ -52,13 +52,9 @@ function delay(ms) {
 }
 
 export async function launchBrowser({
-  root, executable = '', preset, url = 'about:blank', command = [],
+  root, executable = '', url = 'about:blank', command = [],
   timeoutMs = 20000, profileDir = '',
 }) {
-  if (!preset || !preset.viewport) throw new Error('browser preset with viewport is required');
-  const { width, height } = preset.viewport;
-  if (!Number.isInteger(width) || width < 120 || width > 3840) throw new Error('viewport width out of range');
-  if (!Number.isInteger(height) || height < 80 || height > 2160) throw new Error('viewport height out of range');
   const exe = findBrowser(executable);
   const profile = profileDir ? path.resolve(profileDir) : path.join(root, 'run', 'browser-profile');
   mkdirSync(profile, { recursive: true });
@@ -118,7 +114,7 @@ export async function launchBrowser({
 
   let stopped = false;
   return {
-    pid: proc.pid, port, ws: pageWs, exe: args[0], width, height,
+    pid: proc.pid, port, ws: pageWs, exe: args[0],
     stop() {
       if (stopped) return;
       stopped = true;

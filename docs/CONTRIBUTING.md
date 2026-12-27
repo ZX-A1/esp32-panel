@@ -37,7 +37,7 @@ Get-ChildItem src,tools -File -Filter *.mjs -Recurse | ForEach-Object { node --c
 src/panel.mjs / gateway.mjs / control.mjs   PC runtime
 src/frame-output.mjs                         frame worker and fixed/ACK output pipeline
 src/browser.mjs                              browser lifecycle, CDP connection and API tables
-src/presets.mjs / secure-channel.mjs          viewports and PANEL2 transport
+src/secure-channel.mjs                       PANEL2 transport
 src/resources.mjs / app.mjs                  API, browser, transport, limits, roles
 worker/                                  C worker
 firmware/components/panel_client/        ESP-IDF client library

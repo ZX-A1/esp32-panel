@@ -11,7 +11,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
-import { DEFAULT_VIEWPORT, getViewport, listViewports } from './presets.mjs';
 import { openControl } from './control.mjs';
 import { loadLaunchProfiles, getLaunchProfile, listLaunchProfiles } from './browser.mjs';
 import { secureServerAccept, isSecurePrefix } from './secure-channel.mjs';
@@ -46,13 +45,6 @@ const defaultPanelEntry = existsSync(adjacentApp)
 const panelEntry = path.resolve(arg('panel-entry', defaultPanelEntry));
 const panelConfig = path.resolve(arg('config', path.join(ROOT, 'config', 'panel.json')));
 const instanceRoot = path.resolve(arg('instances', path.join(ROOT, 'instances')));
-const defaultPreset = arg('preset', DEFAULT_VIEWPORT);
-try {
-  getViewport(defaultPreset);
-} catch (err) {
-  console.error(`gateway: ${err.message}`);
-  process.exit(2);
-}
 const launchConfig = path.resolve(arg('launch-config', path.join(ROOT, 'config', 'launch.json')));
 let launchProfiles;
 try {
@@ -82,7 +74,7 @@ const controlDbPath = path.resolve(arg('db', process.env.PANEL_CONTROL_DB || pat
 const controlPlane = openControl({ dbPath: controlDbPath, authSecret });
 
 const sessions = new Map(); // account -> session
-const starting = new Map(); // account -> { promise, preset }
+const starting = new Map(); // account -> { promise }
 
 function verifyToken(token) {
   return controlPlane.verifyToken(token);
@@ -172,9 +164,8 @@ function sessionTokenMatches(session, token) {
   return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 }
 
-function startSession(account, displayName, presetName, sessionToken = '', launchProfile = defaultLaunchProfile) {
+function startSession(account, displayName, sessionToken = '', launchProfile = defaultLaunchProfile) {
   try {
-    getViewport(presetName);
     getLaunchProfile(launchProfiles, launchProfile);
   } catch (err) {
     return Promise.reject(Object.assign(err, { status: 400 }));
@@ -215,7 +206,6 @@ function startSession(account, displayName, presetName, sessionToken = '', launc
       '--ipc-pipe', pipePath,
       '--config', panelConfig,
       '--profile-dir', profileDir,
-      '--preset', presetName,
       '--url', startUrl,
       '--launch-config', launchConfig,
       '--launch-profile', launchProfile,
@@ -243,7 +233,7 @@ function startSession(account, displayName, presetName, sessionToken = '', launc
       });
     const issuedSessionToken = crypto.randomBytes(32).toString('base64url');
     const session = {
-      account, displayName, preset: presetName, profileDir,
+      account, displayName, profileDir,
       launch_profile: launchProfile,
       session_token: issuedSessionToken,
       sessionTokenHash: sessionTokenDigest(issuedSessionToken).toString('hex'),
@@ -270,7 +260,7 @@ function startSession(account, displayName, presetName, sessionToken = '', launc
         session.port = Number(msg.port) || 0;
         sessions.set(account, session);
         starting.delete(account);
-        console.log(`gateway: session ${account} preset=${session.preset} -> ${session.pipe}`);
+        console.log(`gateway: session ${account} -> ${session.pipe}`);
         resolve(session);
       }
     });
@@ -298,7 +288,7 @@ function startSession(account, displayName, presetName, sessionToken = '', launc
     });
   });
 
-  starting.set(account, { promise, preset: presetName });
+  starting.set(account, { promise });
   promise.catch(() => starting.delete(account));
   return promise;
 }
@@ -486,15 +476,6 @@ const control = http.createServer(async (req, res) => {
     return;
   }
 
-  if (req.method === 'GET' && pathname === '/presets') {
-    sendJson(res, 200, {
-      ok: true,
-      default: defaultPreset,
-      presets: listViewports(),
-    });
-    return;
-  }
-
   if (req.method === 'GET' && pathname === '/launch-profiles') {
     sendJson(res, 200, {
       ok: true,
@@ -508,10 +489,9 @@ const control = http.createServer(async (req, res) => {
     sendJson(res, 200, {
       ok: true,
       sessions: [...sessions.values()].map((s) => ({
-        account: s.account, preset: s.preset,
+        account: s.account,
         sockets: s.dataSockets.size, pipe: Boolean(s.pipe),
       })),
-      default_preset: defaultPreset,
       max_users: maxUsers,
       control_port: controlPort,
       data_port: dataPort,
@@ -534,12 +514,11 @@ const control = http.createServer(async (req, res) => {
       sendJson(res, 401, { ok: false, error: err.message });
       return;
     }
-    const presetName = String((body && body.preset) || defaultPreset).trim();
     const sessionToken = String((body && body.session_token) || '').trim();
     const launchProfile = String((body && body.launch_profile) || defaultLaunchProfile).trim();
     try {
       const session = await startSession(
-        payload.sub, String(payload.name || payload.sub), presetName, sessionToken, launchProfile,
+        payload.sub, String(payload.name || payload.sub), sessionToken, launchProfile,
       );
       const hostHeader = String(req.headers.host || '');
       const requestHost = hostHeader.startsWith('[')
@@ -550,7 +529,6 @@ const control = http.createServer(async (req, res) => {
         ok: true,
         account: payload.sub,
         name: session.displayName,
-        preset: session.preset,
         launch_profile: session.launch_profile || defaultLaunchProfile,
         data_host: dataHost,
         data_port: dataPort,

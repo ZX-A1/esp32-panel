@@ -1,6 +1,6 @@
 {
   "name": "esp32-panel",
-  "version": "0.17.5",
+  "version": "0.17.6",
   "private": false,
   "type": "module",
   "description": "Single-PC browser rendering gateway for ESP32 display panels",

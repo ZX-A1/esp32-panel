@@ -36,7 +36,7 @@ Get-ChildItem src,tools -File -Filter *.mjs -Recurse | ForEach-Object { node --c
 src/panel.mjs / gateway.mjs / control.mjs   PC 运行时
 src/frame-output.mjs                         帧 worker 与 fixed/ACK 输出管线
 src/browser.mjs                              浏览器生命周期、CDP 连接与 API 表
-src/presets.mjs / secure-channel.mjs          视口与 PANEL2 传输
+src/secure-channel.mjs                        PANEL2 传输
 src/resources.mjs / app.mjs                  API、浏览器、传输、限制和角色
 worker/                                  C worker
 firmware/components/panel_client/        ESP-IDF 客户端库

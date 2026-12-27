@@ -15,7 +15,7 @@ It is a single-PC/small-team tool, not a cloud or multi-tenant platform.
 
 ### Download
 
-Ready-to-run Windows package: [esp32-panel-0.17.5-win-x64.zip](release/esp32-panel-0.17.5-win-x64.zip)
+Ready-to-run Windows package: [esp32-panel-0.17.6-win-x64.zip](release/esp32-panel-0.17.6-win-x64.zip)
 
 Unzip it and run `panel.exe` directly. Node.js, Python, and the C compiler are not required. The archive contains `panel.exe`, `panel_worker.exe`, `app.bundle.cjs`, `config/`, and `tools/job.ps1`.
 
@@ -64,7 +64,6 @@ control.mjs        SQLite accounts, scrypt password, HMAC tokens
 gateway.mjs        login, session allocation, raw WebSocket proxy
 panel.mjs          per-account WS/API/input and CDP orchestration
 frame-output.mjs   frame worker + screencast + fixed/ACK output pipeline
-presets.mjs        fixed viewports
 browser.mjs        browser lifecycle + CDP communication/API
 worker/            PNG decode + dirty rect + JPEG encode
 firmware/          panel_client ESP-IDF component
@@ -82,7 +81,6 @@ The repository contains runtime source, firmware source, configuration, document
 - `secure-channel.mjs` — PANEL2 handshake, HKDF key derivation and AES-256-GCM record layer.
 - `browser.mjs` — browser lifecycle management and communication: discovers/starts Edge/Chrome, expands the launch table (`config/launch.json`) into argv, resolves remote targets, owns the CDP send/call connection, and loads/executes the versioned CDP API table (`config/cdp-api.json`) with placeholders, save/extract and final result templates.
 - `frame-output.mjs` — the frame output pipeline: C worker, screencast, PNL1 frame codec, dirty-rect classification, fixed/ACK state machine, ACK timeouts and output stats.
-- `presets.mjs` — fixed viewport presets (`panel`, `desktop`, `wide`, `lcd`, `lcd-half`).
 - `resources.mjs` — optional Windows Job Object memory/CPU limits implemented with `tools/job.ps1`.
 - `app.mjs` — packaged entry point; `--role panel|gateway|control` dispatches to the three roles.
 - `package.json` — package metadata and `start`, `gateway`, `control` scripts; runtime code uses Node.js built-ins.
@@ -121,7 +119,7 @@ The root keeps only `README.md`, `.gitignore`, `.editorconfig`, and the project 
   - Full API and integration example: [panel_client README](firmware/components/panel_client/README.en.md).
 #### `release/`
 
-- `release/esp32-panel-0.17.5-win-x64.zip` — ready-to-run Windows package; see Download.
+- `release/esp32-panel-0.17.6-win-x64.zip` — ready-to-run Windows package; see Download.
 
 ### Quick start
 
@@ -134,7 +132,7 @@ running from source:   Node.js 22+
 
 ```powershell
 # from source
-node src/panel.mjs --preset panel --url https://example.com
+node src/panel.mjs --url https://example.com
 node src/gateway.mjs --host 0.0.0.0 --control-port 9333 --data-port 9334
 
 # packaged: unzip the release zip first (no Node/Python needed)
@@ -160,7 +158,7 @@ Runtime still requires Edge/Chromium, but no Node/Python/compiler installation.
 
 | Command | Purpose | Common flags |
 |---|---|---|
-| `node src/panel.mjs` / `panel.exe app.bundle.cjs --role panel` | single-user panel | `--preset` `--url` `--host` `--port` `--launch-config` |
+| `node src/panel.mjs` / `panel.exe app.bundle.cjs --role panel` | single-user panel | `--url` `--host` `--port` `--launch-config` |
 | `node src/gateway.mjs` / `panel.exe app.bundle.cjs --role gateway` | multi-user gateway | `--host` `--control-port` `--data-port` `--max-users` `--auth-secret` `--db` `--idle-timeout-sec` |
 | `panel.exe app.bundle.cjs --role control` | local account admin | `create-account` `set-password` `list-accounts` ... |
 | `node tools/control.mjs` | local account admin | `create-account` `set-password` `list-accounts` ... |
@@ -208,12 +206,15 @@ The controller-owned browser launch table is `config/launch.json`:
 
 Each `browser.launch` entry is a complete argv array; `{{browser}}`,
 `{{profile}}`, and `{{url}}` are resolved by the PC before starting Chromium.
-ESP cannot pass or read the launch table. The viewport is separate:
+ESP cannot pass or read the launch table. The viewport is controlled through the
+versioned API; there are no named startup viewport presets:
 
 ```text
-initial:  --preset panel|desktop|wide|lcd|lcd-half
-runtime:  panel.set_viewport
+viewport:  panel.set_viewport
 ```
+
+The browser starts with its own default viewport; the ESP sets the desired size
+through `panel.set_viewport` before enabling image output.
 
 Each session gets a temporary Chromium profile under the system temp directory;
 it is deleted when the session closes.
@@ -278,7 +279,7 @@ PC 负责浏览器、CDP、账号、会话和所有对外监听；ESP 只负责�
 
 ### 下载
 
-可直接运行的 Windows 成品包：[esp32-panel-0.17.5-win-x64.zip](release/esp32-panel-0.17.5-win-x64.zip)
+可直接运行的 Windows 成品包：[esp32-panel-0.17.6-win-x64.zip](release/esp32-panel-0.17.6-win-x64.zip)
 
 解压后直接运行 `panel.exe` 即可，不需要安装 Node.js、Python 或 C 编译器。压缩包内包含 `panel.exe`、`panel_worker.exe`、`app.bundle.cjs`、`config/` 和 `tools/job.ps1`。
 
@@ -326,7 +327,6 @@ control.mjs        SQLite 账号、scrypt 密码、HMAC token
 gateway.mjs        登录、会话分配、原始 WebSocket 代理
 panel.mjs          单账号 WS/API/输入与 CDP 编排
 frame-output.mjs   帧 worker + screencast + fixed/ACK 输出管线
-presets.mjs        固定视口
 browser.mjs        浏览器生命周期 + CDP 通信/API
 worker/            PNG 解码 + 脏矩形 + JPEG 编码
 firmware/          panel_client ESP-IDF 组件
@@ -344,7 +344,6 @@ firmware/          panel_client ESP-IDF 组件
 - `secure-channel.mjs` — PANEL2 握手、HKDF 派生和 AES-256-GCM 记录层。
 - `browser.mjs` — 浏览器生命周期管理与通信：查找/启动 Edge/Chrome，展开 `config/launch.json` 启动表，解析远程 target，管理 CDP send/call 连接，并加载/执行版本化 CDP API 表 `config/cdp-api.json`（占位符、save/extract、最终 result 模板）。
 - `frame-output.mjs` — 画面输出管线：C worker、screencast、PNL1 帧格式、脏矩形分类、fixed/ACK 状态机、ACK 超时和输出统计。
-- `presets.mjs` — 固定视口预设（`panel`、`desktop`、`wide`、`lcd`、`lcd-half`）。
 - `resources.mjs` — 可选的 Windows Job Object 内存/CPU 限制，底层调用 `tools/job.ps1`。
 - `app.mjs` — 打包入口；`--role panel|gateway|control` 分发到三个角色。
 - `package.json` — 包信息和 `start`、`gateway`、`control` 脚本；运行时代码只用 Node.js 内置模块。
@@ -383,7 +382,7 @@ firmware/          panel_client ESP-IDF 组件
   - 完整 API 和接入示例：[panel_client 组件说明](firmware/components/panel_client/README.md)。
 #### `release/`
 
-- `release/esp32-panel-0.17.5-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
+- `release/esp32-panel-0.17.6-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
 
 ### 快速开始
 
@@ -396,7 +395,7 @@ firmware/          panel_client ESP-IDF 组件
 
 ```powershell
 # 源码运行
-node src/panel.mjs --preset panel --url https://example.com
+node src/panel.mjs --url https://example.com
 node src/gateway.mjs --host 0.0.0.0 --control-port 9333 --data-port 9334
 
 # 打包运行：先解压 release 压缩包（不需要 Node/Python）
@@ -422,7 +421,7 @@ Edge/Chromium，但不需要安装 Node、Python 或编译器。
 
 | 命令 | 作用 | 常用后缀 |
 |---|---|---|
-| `node src/panel.mjs` / `panel.exe app.bundle.cjs --role panel` | 单用户 panel | `--preset` `--url` `--host` `--port` `--launch-config` |
+| `node src/panel.mjs` / `panel.exe app.bundle.cjs --role panel` | 单用户 panel | `--url` `--host` `--port` `--launch-config` |
 | `node src/gateway.mjs` / `panel.exe app.bundle.cjs --role gateway` | 多用户 gateway | `--host` `--control-port` `--data-port` `--max-users` `--auth-secret` `--db` `--idle-timeout-sec` |
 | `panel.exe app.bundle.cjs --role control` | 本地账号管理 | `create-account` `set-password` `list-accounts` 等 |
 | `node tools/control.mjs` | 本地账号管理 | `create-account` `set-password` `list-accounts` 等 |
@@ -467,12 +466,14 @@ gateway 对没有数据 socket 且超过
 ```
 
 每个 `browser.launch` 条目是一组完整 argv；`{{browser}}`、`{{profile}}`、
-`{{url}}` 由 PC 在启动 Chromium 前解析。ESP 不能传、不能读启动表。视口独立：
+`{{url}}` 由 PC 在启动 Chromium 前解析。ESP 不能传、不能读启动表。视口由
+版本化 API 控制，不再有命名启动视口预设：
 
 ```text
-初始：--preset panel|desktop|wide|lcd|lcd-half
-运行中：panel.set_viewport
+视口：panel.set_viewport
 ```
+
+浏览器启动时使用自身默认视口；ESP 在开启图像输出前通过 `panel.set_viewport` 设置目标尺寸。
 
 每次会话使用系统临时目录下的 Chromium profile，关闭会话时删除。
 
