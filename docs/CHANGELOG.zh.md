@@ -2,6 +2,11 @@
 
 # 更新日志
 
+## 0.17.3 — 2026-12-27
+
+- 新增 `ack_timeout_fail_count`（默认 2）：连续脏矩形帧 ACK 超时后关闭图像输出并发送 `output_error` project 中断；任意收到的 `frame_ack` 会清零连续计数
+- 单次脏矩形帧 ACK 超时仍然只移除该帧；heartbeat/full frame 的超时行为保持不变
+
 ## 0.17.2 — 2026-12-27
 
 - 删除 Python 帧处理后备实现（`worker/panel_worker.py`、`worker/requirements.txt`）以及 `--compute`/`--python` 分支

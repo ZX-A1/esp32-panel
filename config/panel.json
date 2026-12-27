@@ -3,6 +3,7 @@
   "fps": 30,
   "keyframe_ms": 5000,
   "ack_timeout_ms": 30000,
+  "ack_timeout_fail_count": 2,
   "dirty_threshold": 8,
   "full_rect_ratio": 0.6,
   "small_rect_ratio": 0.25,

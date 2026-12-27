@@ -29,7 +29,8 @@ const RUN_MAIN = PACKAGED || process.env.PANEL_ROLE === 'panel'
   || /panel(\.bundle)?\.(mjs|cjs)$/.test(process.argv[1] || '');
 const DEFAULTS = {
   quality: 70, fps: 30,
-  keyframe_ms: 5000, ack_timeout_ms: 30000, dirty_threshold: 8, full_rect_ratio: 0.6, small_rect_ratio: 0.25,
+  keyframe_ms: 5000, ack_timeout_ms: 30000, ack_timeout_fail_count: 2,
+  dirty_threshold: 8, full_rect_ratio: 0.6, small_rect_ratio: 0.25,
   big_frame_every: 30, fixed_fps_min: 1, fixed_fps_max: 60,
 };
 const HEADER_SIZE = 27;
@@ -302,8 +303,10 @@ async function main() {
   const ackWindow = 1;
   const smallRectRatio = Math.max(0.01, Math.min(0.6, Number(config.small_rect_ratio) || 0.25));
   const bigFrameEvery = Math.max(0, Math.floor(Number(config.big_frame_every) || 0));
+  const ackTimeoutFailCount = Math.max(1, Math.floor(Number(config.ack_timeout_fail_count) || 2));
   let fixedTargetFps = 0;
   let fixedBlocked = false;
+  let ackTimeoutStreak = 0;
   let rateHint = null;
   let worker = null;
   let workerBuf = Buffer.alloc(0);
@@ -315,7 +318,7 @@ async function main() {
   const stats = {
     in_frames: 0, out_frames: 0, dropped: 0, input: 0, cdp_in: 0, cdp_out: 0,
     api_in: 0, api_out: 0, api_errors: 0,
-    interrupts: 0, frame_acks: 0, ack_timeouts: 0, no_change: 0,
+    interrupts: 0, frame_acks: 0, ack_timeouts: 0, ack_timeout_streak: 0, no_change: 0,
     throttled: 0, window_skip: 0,
     fixed_small: 0, fixed_large_ack: 0, fixed_full_ack: 0,
     ack_rtt_ms: 0, ack_rtt_avg_ms: 0, ack_rtt_min_ms: 0, ack_rtt_max_ms: 0,
@@ -356,6 +359,7 @@ async function main() {
         fixed_mode: fixedMode, fixed_target_fps: fixedTargetFps,
         fixed_blocked: fixedBlocked, small_rect_ratio: smallRectRatio,
         big_frame_every: bigFrameEvery, small_since_big: smallSinceBig,
+        ack_timeout_fail_count: ackTimeoutFailCount,
         image_enabled: outputEnabled,
         image_mode: outputEnabled ? (fixedMode ? 'fixed' : 'ack') : 'off',
         viewport_preset: preset.id,
@@ -641,6 +645,11 @@ async function main() {
     return { min, max: Math.max(min, max) };
   }
 
+  function resetAckTimeoutStreak() {
+    ackTimeoutStreak = 0;
+    stats.ack_timeout_streak = 0;
+  }
+
   function handleSetOutputMode(id, raw) {
     const mode = String(raw?.mode || 'ack').toLowerCase();
     if (mode === 'ack') {
@@ -648,6 +657,7 @@ async function main() {
       fixedTargetFps = 0;
       fixedBlocked = false;
       smallSinceBig = 0;
+      resetAckTimeoutStreak();
       sendApiResult(id, { ok: true, result: { mode: 'ack', enabled: outputEnabled } });
       return;
     }
@@ -662,6 +672,7 @@ async function main() {
       fixedTargetFps = fps;
       fixedBlocked = false;
       smallSinceBig = 0;
+      resetAckTimeoutStreak();
       sendApiResult(id, { ok: true, result: { mode: 'fixed', fps, enabled: outputEnabled } });
       return;
     }
@@ -682,10 +693,12 @@ async function main() {
       outputEnabled = true;
       forceKeyframe = true;
       smallSinceBig = 0;
+      resetAckTimeoutStreak();
       if (!streaming) startStream();
     } else {
       outputEnabled = false;
       fixedBlocked = false;
+      resetAckTimeoutStreak();
       stopStream();
     }
     sendApiResult(id, {
@@ -911,6 +924,7 @@ async function main() {
     outputEnabled = false;
     fixedBlocked = false;
     forceKeyframe = false;
+    resetAckTimeoutStreak();
     stopStream();
     for (const item of inFlight) {
       if (item.timer) clearTimeout(item.timer);
@@ -931,8 +945,14 @@ async function main() {
     };
     item.timer = setTimeout(() => {
       stats.ack_timeouts += 1;
+      ackTimeoutStreak += 1;
+      stats.ack_timeout_streak = ackTimeoutStreak;
       if (item.heartbeat) {
         failOutput(`heartbeat ACK timeout seq=${outSeq}`, outSeq);
+        return;
+      }
+      if (ackTimeoutStreak >= ackTimeoutFailCount) {
+        failOutput(`dirty ACK timeout streak=${ackTimeoutStreak} seq=${outSeq}`, outSeq);
         return;
       }
       removeInFlight(outSeq);
@@ -963,6 +983,7 @@ async function main() {
   // Client ACK is part of frame processing, not CDP message routing.
   function onClientFrameAck(seqValue, msg = {}) {
     stats.frame_acks += 1;
+    resetAckTimeoutStreak();
     const item = inFlight.find((x) => x.seq === seqValue);
     if (item) {
       const rtt = Math.max(0, Date.now() - item.sentAt);

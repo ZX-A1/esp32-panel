@@ -15,7 +15,7 @@ It is a single-PC/small-team tool, not a cloud or multi-tenant platform.
 
 ### Download
 
-Ready-to-run Windows package: [esp32-panel-0.17.2-win-x64.zip](release/esp32-panel-0.17.2-win-x64.zip)
+Ready-to-run Windows package: [esp32-panel-0.17.3-win-x64.zip](release/esp32-panel-0.17.3-win-x64.zip)
 
 Unzip it and run `panel.exe` directly. Node.js, Python, and the C compiler are not required. The archive contains `panel.exe`, `panel_worker.exe`, `app.bundle.cjs`, `config/`, and `tools/job.ps1`.
 
@@ -121,7 +121,7 @@ The root keeps only `README.md`, `.gitignore`, `.editorconfig`, and the project 
   - Full API and integration example: [panel_client README](firmware/components/panel_client/README.en.md).
 #### `release/`
 
-- `release/esp32-panel-0.17.2-win-x64.zip` — ready-to-run Windows package; see Download.
+- `release/esp32-panel-0.17.3-win-x64.zip` — ready-to-run Windows package; see Download.
 
 ### Quick start
 
@@ -187,6 +187,10 @@ Full frames always use ACK. In fixed mode a full frame is requested every
 If a full-frame ACK does not arrive within `ack_timeout_ms` (default 30000 ms),
 only the image output is stopped (`output_enabled=false`, screencast stopped). The panel,
 browser, and session stay alive; output can be enabled again through the API.
+A dirty-frame ACK timeout removes only that frame; after
+`ack_timeout_fail_count` (default 2) consecutive dirty-frame ACK timeouts, output
+is also stopped and an `output_error` project interrupt is sent. Any received
+`frame_ack` resets the consecutive timeout count.
 A session with no data socket for `idle-timeout-sec` is closed by the gateway.
 
 ### Launch arguments and viewport
@@ -274,7 +278,7 @@ PC 负责浏览器、CDP、账号、会话和所有对外监听；ESP 只负责�
 
 ### 下载
 
-可直接运行的 Windows 成品包：[esp32-panel-0.17.2-win-x64.zip](release/esp32-panel-0.17.2-win-x64.zip)
+可直接运行的 Windows 成品包：[esp32-panel-0.17.3-win-x64.zip](release/esp32-panel-0.17.3-win-x64.zip)
 
 解压后直接运行 `panel.exe` 即可，不需要安装 Node.js、Python 或 C 编译器。压缩包内包含 `panel.exe`、`panel_worker.exe`、`app.bundle.cjs`、`config/` 和 `tools/job.ps1`。
 
@@ -379,7 +383,7 @@ firmware/          panel_client ESP-IDF 组件
   - 完整 API 和接入示例：[panel_client 组件说明](firmware/components/panel_client/README.md)。
 #### `release/`
 
-- `release/esp32-panel-0.17.2-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
+- `release/esp32-panel-0.17.3-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
 
 ### 快速开始
 
@@ -443,7 +447,10 @@ fixed 模式下每 `big_frame_every` 个小帧请求一张 full frame。
 
 full frame 的 ACK 在 `ack_timeout_ms`（默认 30000ms）内没有返回时，只关闭图像输出
 （`output_enabled=false`，停止 screencast），panel、浏览器、会话都保留；
-之后可以再次通过 API 开启输出。gateway 对没有数据 socket 且超过
+之后可以再次通过 API 开启输出。脏矩形帧 ACK 超时默认只移除该帧；连续
+`ack_timeout_fail_count`（默认 2）次脏矩形帧 ACK 超时后，也会关闭输出并发送
+`output_error` project 中断。任意收到的 `frame_ack` 都会把连续超时计数清零。
+gateway 对没有数据 socket 且超过
 `idle-timeout-sec` 的会话做最后清理。
 
 ### 启动参数与视口

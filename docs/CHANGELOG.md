@@ -2,6 +2,11 @@
 
 # Changelog
 
+## 0.17.3 — 2026-12-27
+
+- Added `ack_timeout_fail_count` (default 2): consecutive dirty-frame ACK timeouts now stop image output and send an `output_error` project interrupt; any received `frame_ack` resets the streak
+- A single dirty-frame ACK timeout still only removes that frame from `inFlight`; heartbeat/full-frame timeout behavior is unchanged
+
 ## 0.17.2 — 2026-12-27
 
 - Removed the Python frame worker fallback (`worker/panel_worker.py`, `worker/requirements.txt`) and the `--compute`/`--python` branches
