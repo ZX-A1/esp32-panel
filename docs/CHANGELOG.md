@@ -2,6 +2,11 @@
 
 # Changelog
 
+## 0.17.2 — 2026-12-27
+
+- Removed the Python frame worker fallback (`worker/panel_worker.py`, `worker/requirements.txt`) and the `--compute`/`--python` branches
+- Frame processing now always uses the native C worker; the external integration test runs the default path without `--compute`
+
 ## 0.17.1 — 2026-12-27
 
 - Rebuilt `worker/panel_worker.exe` from the current C source; switched the external integration test to `--compute c` and verified all 33 tests pass

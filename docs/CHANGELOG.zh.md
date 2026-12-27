@@ -2,6 +2,11 @@
 
 # 更新日志
 
+## 0.17.2 — 2026-12-27
+
+- 删除 Python 帧处理后备实现（`worker/panel_worker.py`、`worker/requirements.txt`）以及 `--compute`/`--python` 分支
+- 帧处理现在固定使用原生 C worker；项目外集成测试直接运行默认路径，不再传 `--compute`
+
 ## 0.17.1 — 2026-12-27
 
 - 用当前 C 源码重新编译 `worker/panel_worker.exe`；项目外集成测试改用 `--compute c`，33 个测试全部通过

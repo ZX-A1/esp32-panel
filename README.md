@@ -15,7 +15,7 @@ It is a single-PC/small-team tool, not a cloud or multi-tenant platform.
 
 ### Download
 
-Ready-to-run Windows package: [esp32-panel-0.17.1-win-x64.zip](release/esp32-panel-0.17.1-win-x64.zip)
+Ready-to-run Windows package: [esp32-panel-0.17.2-win-x64.zip](release/esp32-panel-0.17.2-win-x64.zip)
 
 Unzip it and run `panel.exe` directly. Node.js, Python, and the C compiler are not required. The archive contains `panel.exe`, `panel_worker.exe`, `app.bundle.cjs`, `config/`, and `tools/job.ps1`.
 
@@ -112,8 +112,6 @@ The root keeps only `README.md`, `.gitignore`, `.editorconfig`, and the project 
 
 - `panel_worker.c` — native worker: PNG decode, dirty-rectangle diff and JPEG encode.
 - `panel_worker.exe` — compiled native worker used at runtime and included in the release archive.
-- `panel_worker.py` — Python fallback (`--compute python`) for development.
-- `requirements.txt` — Python fallback dependencies.
 - `third_party/stb_image.h`, `third_party/stb_image_write.h` — third-party image libraries.
 
 #### `firmware/`
@@ -123,7 +121,7 @@ The root keeps only `README.md`, `.gitignore`, `.editorconfig`, and the project 
   - Full API and integration example: [panel_client README](firmware/components/panel_client/README.en.md).
 #### `release/`
 
-- `release/esp32-panel-0.17.1-win-x64.zip` — ready-to-run Windows package; see Download.
+- `release/esp32-panel-0.17.2-win-x64.zip` — ready-to-run Windows package; see Download.
 
 ### Quick start
 
@@ -162,7 +160,7 @@ Runtime still requires Edge/Chromium, but no Node/Python/compiler installation.
 
 | Command | Purpose | Common flags |
 |---|---|---|
-| `node src/panel.mjs` / `panel.exe app.bundle.cjs --role panel` | single-user panel | `--preset` `--url` `--host` `--port` `--launch-config` `--compute` |
+| `node src/panel.mjs` / `panel.exe app.bundle.cjs --role panel` | single-user panel | `--preset` `--url` `--host` `--port` `--launch-config` |
 | `node src/gateway.mjs` / `panel.exe app.bundle.cjs --role gateway` | multi-user gateway | `--host` `--control-port` `--data-port` `--max-users` `--auth-secret` `--db` `--idle-timeout-sec` |
 | `panel.exe app.bundle.cjs --role control` | local account admin | `create-account` `set-password` `list-accounts` ... |
 | `node tools/control.mjs` | local account admin | `create-account` `set-password` `list-accounts` ... |
@@ -276,7 +274,7 @@ PC 负责浏览器、CDP、账号、会话和所有对外监听；ESP 只负责�
 
 ### 下载
 
-可直接运行的 Windows 成品包：[esp32-panel-0.17.1-win-x64.zip](release/esp32-panel-0.17.1-win-x64.zip)
+可直接运行的 Windows 成品包：[esp32-panel-0.17.2-win-x64.zip](release/esp32-panel-0.17.2-win-x64.zip)
 
 解压后直接运行 `panel.exe` 即可，不需要安装 Node.js、Python 或 C 编译器。压缩包内包含 `panel.exe`、`panel_worker.exe`、`app.bundle.cjs`、`config/` 和 `tools/job.ps1`。
 
@@ -372,8 +370,6 @@ firmware/          panel_client ESP-IDF 组件
 
 - `panel_worker.c` — 原生 worker：PNG 解码、脏矩形比较、JPEG 编码。
 - `panel_worker.exe` — 编译好的原生 worker，运行时使用，并打包进 release。
-- `panel_worker.py` — 开发用 Python 后备实现（`--compute python`）。
-- `requirements.txt` — Python 后备实现的依赖。
 - `third_party/stb_image.h`、`third_party/stb_image_write.h` — 第三方图像库。
 
 #### `firmware/`
@@ -383,7 +379,7 @@ firmware/          panel_client ESP-IDF 组件
   - 完整 API 和接入示例：[panel_client 组件说明](firmware/components/panel_client/README.md)。
 #### `release/`
 
-- `release/esp32-panel-0.17.1-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
+- `release/esp32-panel-0.17.2-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
 
 ### 快速开始
 
@@ -422,7 +418,7 @@ Edge/Chromium，但不需要安装 Node、Python 或编译器。
 
 | 命令 | 作用 | 常用后缀 |
 |---|---|---|
-| `node src/panel.mjs` / `panel.exe app.bundle.cjs --role panel` | 单用户 panel | `--preset` `--url` `--host` `--port` `--launch-config` `--compute` |
+| `node src/panel.mjs` / `panel.exe app.bundle.cjs --role panel` | 单用户 panel | `--preset` `--url` `--host` `--port` `--launch-config` |
 | `node src/gateway.mjs` / `panel.exe app.bundle.cjs --role gateway` | 多用户 gateway | `--host` `--control-port` `--data-port` `--max-users` `--auth-secret` `--db` `--idle-timeout-sec` |
 | `panel.exe app.bundle.cjs --role control` | 本地账号管理 | `create-account` `set-password` `list-accounts` 等 |
 | `node tools/control.mjs` | 本地账号管理 | `create-account` `set-password` `list-accounts` 等 |

@@ -37,7 +37,7 @@ Get-ChildItem src,tools -File -Filter *.mjs -Recurse | ForEach-Object { node --c
 src/panel.mjs / gateway.mjs / control.mjs   PC runtime
 src/api.mjs / browser.mjs / launch-profiles.mjs / presets.mjs / secure-channel.mjs
 src/resources.mjs / app.mjs                  API, browser, transport, limits, roles
-worker/                                  C worker and Python fallback
+worker/                                  C worker
 firmware/components/panel_client/        ESP-IDF client library
 config/                                  panel, browser launch and CDP API tables
 tools/control.mjs / job.ps1              account CLI and resource-limit helper

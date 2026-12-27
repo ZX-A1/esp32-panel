@@ -228,10 +228,6 @@ async function main() {
   const tempProfile = !configuredProfile;
   const profileDir = configuredProfile
     || mkdtempSync(path.join(os.tmpdir(), 'esp32-panel-profile-'));
-  const python = arg('python', process.env.PANEL_PYTHON || 'python');
-  const hasCWorker = Boolean(findCWorker());
-  const compute = String(arg('compute', hasCWorker ? 'c' : 'python')).toLowerCase();
-  if (compute !== 'python' && compute !== 'c') throw new Error('--compute must be python or c');
   let fixedMode = false; // fixed output is opt-in via API only
   let viewportSpec;
   try {
@@ -352,7 +348,7 @@ async function main() {
     if (req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({
-        ok: true, streaming, client: Boolean(client), viewport, compute,
+        ok: true, streaming, client: Boolean(client), viewport,
         launch_profile: launchProfile.id,
         preset: preset.id, api_version: apiVersion, api_versions: API_VERSIONS,
         cdp_version: cdpVersion, cdp_versions: CDP_VERSIONS,
@@ -464,7 +460,6 @@ async function main() {
   }
 
   function startWorker() {
-    const script = path.join(ROOT, 'worker', 'panel_worker.py');
     const cexe = extractCWorker();
     const args = [
       '--quality', String(config.quality),
@@ -472,18 +467,9 @@ async function main() {
       '--dirty-threshold', String(config.dirty_threshold),
       '--full-ratio', String(config.full_rect_ratio),
     ];
-    let command;
-    let childArgs;
-    if (compute === 'c') {
-      if (!existsSync(cexe)) throw new Error(`C worker not available: ${cexe}`);
-      command = cexe;
-      childArgs = args;
-    } else {
-      command = python;
-      childArgs = [script, ...args];
-    }
-    console.log(`compute: ${compute}`);
-    worker = spawn(command, childArgs, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    if (!existsSync(cexe)) throw new Error(`C worker not available: ${cexe}`);
+    console.log('compute: c');
+    worker = spawn(cexe, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     worker.stdout.on('data', (chunk) => {
       workerBuf = workerBuf.length ? Buffer.concat([workerBuf, chunk]) : chunk;
       while (workerPending && workerBuf.length >= 17) {
@@ -508,17 +494,17 @@ async function main() {
     });
     worker.on('exit', (code) => {
       if (workerPending) {
-        workerPending.reject(new Error(`python worker exited (${code})`));
+        workerPending.reject(new Error(`frame worker exited (${code})`));
         workerPending = null;
       }
       worker = null;
-      console.error(`panel: python worker exited (${code})`);
+      console.error(`panel: frame worker exited (${code})`);
     });
   }
 
   function processFrame(png, force) {
     const run = () => new Promise((resolve, reject) => {
-      if (!worker || worker.killed) { reject(new Error('python worker unavailable')); return; }
+      if (!worker || worker.killed) { reject(new Error('frame worker unavailable')); return; }
       const head = Buffer.alloc(5);
       head.writeUInt32LE(png.length, 0);
       head[4] = force ? 1 : 0;

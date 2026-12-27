@@ -1,5 +1,5 @@
 // C frame worker: PNG decode -> dirty rect -> crop -> JPEG.
-// Same binary IPC as worker/panel_worker.py:
+// Binary IPC:
 //   request  = <u32 png_len><u8 flags><png>   flags bit0=force keyframe
 //   response = <6H B I> + jpeg               flags bit0=keyframe, bit1=no change
 #define _CRT_SECURE_NO_WARNINGS
