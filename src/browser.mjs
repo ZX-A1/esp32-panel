@@ -51,6 +51,17 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function killProcessTree(proc) {
+  if (!proc || proc.exitCode !== null) return;
+  try {
+    if (process.platform === 'win32') {
+      spawn('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+    } else {
+      proc.kill();
+    }
+  } catch { /* ignore */ }
+}
+
 export async function launchBrowser({
   root, executable = '', url = 'about:blank', command = [],
   timeoutMs = 20000, profileDir = '',
@@ -65,16 +76,25 @@ export async function launchBrowser({
   const logFile = path.join(path.dirname(profile), 'browser.log');
   mkdirSync(path.dirname(logFile), { recursive: true });
   const fd = openSync(logFile, 'a');
-  const proc = spawn(args[0], args.slice(1), {
-    windowsHide: true,
-    stdio: ['ignore', fd, fd],
-  });
-  closeSync(fd);
+  let proc;
+  let spawnError = null;
+  try {
+    proc = spawn(args[0], args.slice(1), {
+      windowsHide: true,
+      stdio: ['ignore', fd, fd],
+    });
+  } finally {
+    closeSync(fd);
+  }
+  proc.once('error', (err) => { spawnError = err; });
 
   const portFile = path.join(profile, 'DevToolsActivePort');
   const deadline = Date.now() + timeoutMs;
   let port = 0;
   while (Date.now() < deadline) {
+    if (spawnError) {
+      throw new Error(`browser failed to start: ${spawnError.message}`);
+    }
     if (proc.exitCode !== null) {
       let tail = '';
       try { tail = readFileSync(logFile, 'utf8').slice(-1500); } catch { /* ignore */ }
@@ -91,9 +111,7 @@ export async function launchBrowser({
     await delay(50);
   }
   if (!port) {
-    try {
-      spawn('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
-    } catch { /* ignore */ }
+    killProcessTree(proc);
     throw new Error('timed out waiting for DevToolsActivePort');
   }
 
@@ -108,7 +126,7 @@ export async function launchBrowser({
     await delay(100);
   }
   if (!pageWs) {
-    try { proc.kill(); } catch { /* ignore */ }
+    killProcessTree(proc);
     throw new Error('no page target on debugging port');
   }
 
@@ -118,13 +136,7 @@ export async function launchBrowser({
     stop() {
       if (stopped) return;
       stopped = true;
-      try {
-        if (proc.exitCode === null) {
-          spawn('taskkill', ['/PID', String(proc.pid), '/T', '/F'], {
-            windowsHide: true, stdio: 'ignore',
-          });
-        }
-      } catch { /* ignore */ }
+      killProcessTree(proc);
     },
   };
 }
@@ -143,6 +155,7 @@ export async function resolveUpstream(remote) {
 // inside this closure; non-response events and close conditions go to callbacks.
 export async function connectCdp(url, {
   onEvent = () => {}, onClose = () => {}, onError = () => {}, onMalformed = () => {},
+  callTimeoutMs = 3000,
 } = {}) {
   const ws = new WebSocket(url);
   const pending = new Map();
@@ -209,7 +222,7 @@ export async function connectCdp(url, {
       ws.send(JSON.stringify({ id: callId, method, params }));
       return callId;
     },
-    call(method, params = {}, timeoutMs = 3000) {
+    call(method, params = {}, timeoutMs = callTimeoutMs) {
       return new Promise((resolve, reject) => {
         if (ws.readyState !== 1) {
           reject(new Error('CDP not connected'));
@@ -422,7 +435,7 @@ export function renderTemplate(value, context) {
   return value;
 }
 
-export async function executeApi(plan, callCdp, sendCdp) {
+export async function executeApi(plan, callCdp, sendCdp, callTimeoutMs = 5000) {
   const rawParams = plan.params || {};
   const saved = {};
   let last = null;
@@ -437,7 +450,7 @@ export async function executeApi(plan, callCdp, sendCdp) {
         const sent = sendCdp(message.method, params);
         if (sent === null) throw new Error('CDP not connected');
       } else {
-        result = await callCdp(message.method, params, 5000);
+        result = await callCdp(message.method, params, callTimeoutMs);
       }
       last = result;
       if (message.save) {

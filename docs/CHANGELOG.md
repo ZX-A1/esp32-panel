@@ -2,6 +2,16 @@
 
 # Changelog
 
+## 0.17.8 — 2026-12-27
+
+- Fixed output state leaks: disabling output now clears in-flight ACK timers/lookahead, and frames still inside the worker are dropped if output is disabled, the client disconnects, or the screencast restarts
+- Hardened frame worker error handling (spawn/stdin errors reject the pending frame instead of crashing the panel)
+- `panel.set_viewport` now reports a CDP failure instead of returning success, preserves viewport metadata, and uses the configured CDP timeout; API execution timeout is passed through from `api_timeout_ms`
+- Gateway: malformed percent-encoded token routes no longer throw, invalid numeric config falls back safely, old child exits cannot remove a newer session, and resolution proxy errors after headers are safe
+- Secure channel: partial HTTP bodies are assembled before returning; PANEL2 prefix detection buffers split TCP handshakes
+- Fixed account CLI root detection when run through `src/app.mjs`; ESP input helpers now build JSON with cJSON so quotes/backslashes are escaped
+- Tests: 37 pass (added frame-output, viewport failure, gateway config/route, API timeout, and split-body regressions); ESP probe compiles
+
 ## 0.17.7 — 2026-12-27
 
 - Added tunable defaults to JSON: `panel.json` now includes ACK window, token-bucket max, fixed FPS absolute max, ACK timeout minimum, CDP call timeout, API timeout and browser launch timeout; new `gateway.json` holds `max_users`, `auth_token_ttl_sec` and `idle_timeout_sec`

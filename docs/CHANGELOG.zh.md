@@ -2,6 +2,16 @@
 
 # 更新日志
 
+## 0.17.8 — 2026-12-27
+
+- 修复输出状态泄漏：关闭输出现在会清理 in-flight ACK 定时器和 lookahead；worker 处理中的旧帧在关闭输出、客户端断开或 screencast 重启后会被丢弃
+- 加固帧 worker 错误处理（启动/stdin 错误会拒绝当前帧而不是让 panel 崩溃）
+- `panel.set_viewport` 在 CDP 失败时返回错误而不是成功，保留 viewport 元数据，并使用配置的 CDP 超时；API 执行超时现在会传递 `api_timeout_ms`
+- gateway：畸形的百分号编码 token 路由不再抛异常，非法数字配置安全回退，旧子进程退出不会删除新会话，resolution 代理在已发 header 后出错也安全处理
+- 安全通道：分片的 HTTP body 会等完整后再返回；PANEL2 前缀检测会缓冲被拆分的 TCP 握手
+- 修复通过 `src/app.mjs` 运行账号 CLI 时的根目录判断；ESP 输入辅助函数改用 cJSON 构造 JSON，正确转义引号和反斜杠
+- 测试 37 个全部通过（新增 frame-output、viewport 失败、gateway 配置/路由、API 超时和分片 body 回归）；ESP probe 编译通过
+
 ## 0.17.7 — 2026-12-27
 
 - 将可调默认参数补入 JSON：`panel.json` 增加 ACK 窗口、令牌桶上限、fixed FPS 绝对上限、ACK 超时下限、CDP 调用超时、API 超时和浏览器启动超时；新增 `gateway.json` 保存 `max_users`、`auth_token_ttl_sec` 和 `idle_timeout_sec`

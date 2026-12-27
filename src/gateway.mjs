@@ -13,7 +13,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { openControl } from './control.mjs';
 import { loadLaunchProfiles, getLaunchProfile, listLaunchProfiles } from './browser.mjs';
-import { secureServerAccept, isSecurePrefix } from './secure-channel.mjs';
+import { secureServerAccept, isSecurePrefix, SECURE_MAGIC } from './secure-channel.mjs';
 import { randomBytes } from 'node:crypto';
 
 const MODULE_ROOT = path.dirname(path.resolve(process.argv[1] || '.'));
@@ -49,7 +49,9 @@ function loadGatewayConfig(file) {
 function parseTokenRoute(url) {
   const m = /^\/t\/([^/]+)(\/.*)?$/.exec(url.pathname);
   if (!m) return { token: '', path: url.pathname };
-  return { token: decodeURIComponent(m[1]), path: m[2] || '/' };
+  let token = '';
+  try { token = decodeURIComponent(m[1]); } catch { token = ''; }
+  return { token, path: m[2] || '/' };
 }
 
 const host = arg('host', '127.0.0.1');
@@ -58,7 +60,9 @@ const dataPort = Number(arg('data-port', '9334'));
 const gatewayConfig = loadGatewayConfig(path.resolve(
   arg('gateway-config', path.join(ROOT, 'config', 'gateway.json')),
 ));
-const maxUsers = Math.max(1, Number(arg('max-users', String(gatewayConfig.max_users))));
+const maxUsers = Math.max(1, Math.floor(
+  Number(arg('max-users', String(gatewayConfig.max_users))) || GATEWAY_DEFAULTS.max_users,
+));
 const authSecret = String(arg('auth-secret', process.env.PANEL_AUTH_SECRET || ''));
 const adjacentPanelExe = path.join(ROOT, 'panel.exe');
 const adjacentApp = path.join(ROOT, 'app.bundle.cjs');
@@ -81,8 +85,12 @@ const defaultLaunchProfile = arg('launch-profile', launchProfiles.default);
 const publicHost = arg('public-host', '');
 const startUrl = arg('url', 'about:blank');
 const allowOrigin = arg('allow-origin', '*');
-const authTokenTtlSec = Math.max(60, Number(arg('auth-token-ttl', String(gatewayConfig.auth_token_ttl_sec))));
-const idleTimeoutSec = Math.max(60, Number(arg('idle-timeout-sec', String(gatewayConfig.idle_timeout_sec))));
+const authTokenTtlSec = Math.max(60, Math.floor(
+  Number(arg('auth-token-ttl', String(gatewayConfig.auth_token_ttl_sec))) || GATEWAY_DEFAULTS.auth_token_ttl_sec,
+));
+const idleTimeoutSec = Math.max(60, Math.floor(
+  Number(arg('idle-timeout-sec', String(gatewayConfig.idle_timeout_sec))) || GATEWAY_DEFAULTS.idle_timeout_sec,
+));
 
 if (!authSecret) {
   console.error('gateway: PANEL_AUTH_SECRET or --auth-secret is required');
@@ -282,7 +290,7 @@ function startSession(account, displayName, sessionToken = '', launchProfile = d
         session.pipe = String(msg.pipe || session.pipe);
         session.port = Number(msg.port) || 0;
         sessions.set(account, session);
-        starting.delete(account);
+        if (starting.get(account)?.promise === promise) starting.delete(account);
         console.log(`gateway: session ${account} -> ${session.pipe}`);
         resolve(session);
       }
@@ -290,8 +298,8 @@ function startSession(account, displayName, sessionToken = '', launchProfile = d
 
     child.on('exit', (code) => {
       clearTimeout(timer);
-      sessions.delete(account);
-      starting.delete(account);
+      if (sessions.get(account) === session) sessions.delete(account);
+      if (starting.get(account)?.promise === promise) starting.delete(account);
       for (const socket of session.dataSockets) socket.destroy();
       session.dataSockets.clear();
       removeProfile(session.profileDir);
@@ -303,8 +311,9 @@ function startSession(account, displayName, sessionToken = '', launchProfile = d
 
     child.on('error', (err) => {
       clearTimeout(timer);
-      starting.delete(account);
       if (!settled) {
+        if (starting.get(account)?.promise === promise) starting.delete(account);
+        removeProfile(session.profileDir);
         settled = true;
         reject(err);
       }
@@ -312,7 +321,9 @@ function startSession(account, displayName, sessionToken = '', launchProfile = d
   });
 
   starting.set(account, { promise });
-  promise.catch(() => starting.delete(account));
+  promise.catch(() => {
+    if (starting.get(account)?.promise === promise) starting.delete(account);
+  });
   return promise;
 }
 
@@ -451,7 +462,10 @@ const control = http.createServer(async (req, res) => {
       });
       up.pipe(res);
     });
-    upstream.on('error', () => sendJson(res, 502, { ok: false, error: 'sub resolution unavailable' }));
+    upstream.on('error', () => {
+      if (!res.headersSent) sendJson(res, 502, { ok: false, error: 'sub resolution unavailable' });
+      else res.destroy();
+    });
     upstream.end();
     return;
   }
@@ -592,29 +606,35 @@ data.on('upgrade', proxyUpgrade);
 function listenSecureAware(httpServer, port, listenHost, resolveSecret, label, allowPlain = true) {
   const netServer = net.createServer((raw) => {
     raw.on('error', () => { /* protocol/connection errors must not take down gateway */ });
-    raw.once('data', async (chunk) => {
-      if (isSecurePrefix(chunk)) {
-        try {
-          const duplex = await secureServerAccept(raw, chunk, resolveSecret);
+    let initial = Buffer.alloc(0);
+    const onInitialData = (chunk) => {
+      initial = initial.length ? Buffer.concat([initial, chunk]) : chunk;
+      if (initial.length < SECURE_MAGIC.length) return;
+      raw.off('data', onInitialData);
+      raw.pause();
+      if (isSecurePrefix(initial)) {
+        const accepted = secureServerAccept(raw, initial, resolveSecret);
+        raw.resume();
+        accepted.then((duplex) => {
           duplex.secureTransport = true;
           console.log(`gateway: secure ${label} handshake ok`);
           duplex.resume();
           httpServer.emit('connection', duplex);
-        } catch (err) {
+        }).catch((err) => {
           console.error(`gateway: secure ${label} handshake failed: ${err.message}`);
           raw.destroy();
-        }
+        });
         return;
       }
       if (!allowPlain) {
         raw.destroy();
         return;
       }
-      raw.pause();
-      raw.unshift(chunk);
+      raw.unshift(initial);
       httpServer.emit('connection', raw);
       raw.resume();
-    });
+    };
+    raw.on('data', onInitialData);
   });
   netServer.listen(port, listenHost, () => {
     console.log(`gateway: ${label} listening on ${listenHost}:${port} (${allowPlain ? 'PANEL2 secure + local HTTP' : 'PANEL2 secure only'})`);

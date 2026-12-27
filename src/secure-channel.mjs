@@ -309,6 +309,8 @@ export async function readHttpResponse(duplex) {
       if (i > 0) headers[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
     }
     const len = Number(headers['content-length'] || 0);
+    if (!Number.isFinite(len) || len < 0) throw new Error('secure HTTP: bad content-length');
+    if (buf.length < end + 4 + len) continue;
     const body = buf.subarray(end + 4, end + 4 + len);
     return { status, headers, body };
   }

@@ -305,7 +305,8 @@ async function main() {
 
   async function detectCdpVersion() {
     try {
-      const version = await call('Browser.getVersion', {}, 3000);
+      const version = await call('Browser.getVersion', {},
+        Number(config.cdp_call_timeout_ms) || 3000);
       if (version?.protocolVersion) {
         cdpVersion = resolveCdpVersion(String(version.protocolVersion));
         console.log(`CDP: protocol=${version.protocolVersion} table=${cdpVersion}`);
@@ -321,7 +322,7 @@ async function main() {
         width: v.width, height: v.height,
         deviceScaleFactor: v.deviceScaleFactor ?? 1,
         mobile: Boolean(v.mobile),
-      }, 3000);
+      }, Number(config.cdp_call_timeout_ms) || 3000);
       viewport = {
         width: v.width,
         height: v.height,
@@ -331,6 +332,7 @@ async function main() {
       console.log(`viewport override: ${v.width}x${v.height} @${v.deviceScaleFactor ?? 1}`);
     } catch (err) {
       console.error(`panel: viewport override failed: ${err.message}`);
+      throw err;
     }
   }
 
@@ -435,16 +437,14 @@ async function main() {
   }
 
   async function handleSetViewport(id, raw) {
-    let next;
     try {
-      next = parseViewport(raw);
+      const next = parseViewport(raw);
+      await applyViewport(next);
+      output.markKeyframe();
+      sendApiResult(id, { ok: true, result: { ...viewport } });
     } catch (err) {
-      apiError(id, err.code || 'bad_params', err.message);
-      return;
+      apiError(id, err.code || 'cdp_error', err.message);
     }
-    await applyViewport(next);
-    output.markKeyframe();
-    sendApiResult(id, { ok: true, result: { ...viewport } });
   }
 
   function handleSetOutputMode(id, raw) {
@@ -508,9 +508,9 @@ async function main() {
     }
     stats.api_in += 1;
     executeApi(spec,
-      async (method, params) => {
+      async (method, params, timeoutMs) => {
         stats.cdp_in += 1;
-        const value = await call(method, params, Number(config.api_timeout_ms) || 5000);
+        const value = await call(method, params, timeoutMs);
         stats.cdp_out += 1;
         return value;
       },
@@ -518,7 +518,7 @@ async function main() {
         stats.cdp_in += 1;
         if (send(method, params) === null) throw new ApiError('cdp_error', 'CDP not connected');
         return true;
-      }).then((value) => {
+      }, Number(config.api_timeout_ms) || 5000).then((value) => {
       sendApiResult(id, { ok: true, result: value });
     }).catch((err) => {
       apiError(id, err.code || 'cdp_error', err.message);
@@ -599,7 +599,8 @@ async function main() {
       }
       flushInput();
       const button = String(msg.button || 'left');
-      const bit = BUTTONS[button] || 1;
+      const bit = BUTTONS[button];
+      if (!bit) { stats.dropped += 1; return; }
       if (action === 'down') { buttons |= bit; }
       else if (action === 'up') { buttons &= ~bit; }
       else { stats.dropped += 1; return; }
@@ -672,12 +673,13 @@ async function main() {
     sendBinary: (packet) => { if (client && !client.closed) client.sendBinary(packet); },
     sendCdp: send,
     sendInterrupt,
-    setViewportSize: (width, height) => { viewport = { width, height }; },
+    setViewportSize: (width, height) => { viewport = { ...viewport, width, height }; },
     onFrame: (frame) => { lastFrame = frame; },
   });
   output.start();
   try {
     cdp = await connectCdp(upstreamUrl, {
+      callTimeoutMs: Number(config.cdp_call_timeout_ms) || 3000,
       onEvent: (msg) => {
         if (msg.method === 'Page.screencastFrame') {
           output.onScreencast(String(msg.params?.data || ''), msg.params?.sessionId)

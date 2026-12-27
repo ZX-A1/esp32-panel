@@ -10,7 +10,7 @@ const SCRIPT_DIR = process.argv[1] ? path.dirname(path.resolve(process.argv[1]))
 const BUNDLED = existsSync(path.join(SCRIPT_DIR, 'app.bundle.cjs'));
 const ROOT = BUNDLED
   ? SCRIPT_DIR
-  : (existsSync(path.join(SCRIPT_DIR, 'package.json')) ? SCRIPT_DIR : path.resolve(SCRIPT_DIR, '..'));
+  : (existsSync(path.join(SCRIPT_DIR, 'config', 'panel.json')) ? SCRIPT_DIR : path.resolve(SCRIPT_DIR, '..'));
 const PROGRAM = BUNDLED
   ? 'panel.exe app.bundle.cjs --role control'
   : (path.basename(process.argv[1] || '') === 'app.mjs' ? 'node app.mjs --role control' : 'node tools/control.mjs');

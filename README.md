@@ -1,6 +1,6 @@
 # esp32-panel
 
-[**下载最新版 / Download latest release**](release/esp32-panel-0.17.7-win-x64.zip) — `esp32-panel-0.17.7-win-x64.zip`
+[**下载最新版 / Download latest release**](release/esp32-panel-0.17.8-win-x64.zip) — `esp32-panel-0.17.8-win-x64.zip`
 
 解压后直接运行 `panel.exe`；不需要 Node.js、Python 或 C 编译器。  
 Unzip and run `panel.exe`; Node.js, Python, and the C compiler are not required.
@@ -119,7 +119,7 @@ The root keeps only `README.md`, `.gitignore`, `.editorconfig`, and the project 
   - Full API and integration example: [panel_client README](firmware/components/panel_client/README.en.md).
 #### `release/`
 
-- `release/esp32-panel-0.17.7-win-x64.zip` — ready-to-run Windows package; see the download link at the top.
+- `release/esp32-panel-0.17.8-win-x64.zip` — ready-to-run Windows package; see the download link at the top.
 
 ### Quick start
 
@@ -377,7 +377,7 @@ firmware/          panel_client ESP-IDF 组件
   - 完整 API 和接入示例：[panel_client 组件说明](firmware/components/panel_client/README.md)。
 #### `release/`
 
-- `release/esp32-panel-0.17.7-win-x64.zip` — 可直接运行的 Windows 成品包，见顶部下载链接。
+- `release/esp32-panel-0.17.8-win-x64.zip` — 可直接运行的 Windows 成品包，见顶部下载链接。
 
 ### 快速开始
 

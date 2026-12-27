@@ -61,6 +61,8 @@ export function createFrameOutput({
   let seq = 0;
   let frameTokens = 1;
   let tokenAt = Date.now();
+  let streamGeneration = 0;
+  let closed = false;
   let streaming = false;
   let outputEnabled = false;
   let smallSinceBig = 0;
@@ -94,6 +96,8 @@ export function createFrameOutput({
   }
 
   function startWorker() {
+    if (worker) return;
+    closed = false;
     const cexe = findCWorker() || cWorkerCandidates()[0];
     const args = [
       '--quality', String(config.quality),
@@ -103,8 +107,11 @@ export function createFrameOutput({
     ];
     if (!existsSync(cexe)) throw new Error(`C worker not available: ${cexe}`);
     console.log('compute: c');
+    workerBuf = Buffer.alloc(0);
+    workerPending = null;
     worker = spawn(cexe, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
-    worker.stdout.on('data', (chunk) => {
+    const proc = worker;
+    proc.stdout.on('data', (chunk) => {
       workerBuf = workerBuf.length ? Buffer.concat([workerBuf, chunk]) : chunk;
       while (workerPending && workerBuf.length >= 17) {
         const jpegLen = workerBuf.readUInt32LE(13);
@@ -122,17 +129,31 @@ export function createFrameOutput({
         pending.resolve(result);
       }
     });
-    worker.stderr.on('data', (chunk) => {
+    proc.stderr.on('data', (chunk) => {
       const text = chunk.toString().trim();
       if (text) console.error(`worker: ${text}`);
     });
-    worker.on('exit', (code) => {
+    proc.stdin.on('error', (err) => {
+      if (workerPending) {
+        workerPending.reject(err);
+        workerPending = null;
+      }
+    });
+    proc.on('error', (err) => {
+      if (workerPending) {
+        workerPending.reject(err);
+        workerPending = null;
+      }
+      if (worker === proc) worker = null;
+      console.error(`panel: frame worker error: ${err.message}`);
+    });
+    proc.on('exit', (code) => {
       if (workerPending) {
         workerPending.reject(new Error(`frame worker exited (${code})`));
         workerPending = null;
       }
-      worker = null;
-      console.error(`panel: frame worker exited (${code})`);
+      if (worker === proc) worker = null;
+      if (!closed) console.error(`panel: frame worker exited (${code})`);
     });
   }
 
@@ -157,6 +178,7 @@ export function createFrameOutput({
     // No Emulation override: the launch viewport is the frame-size authority.
     sendCdp('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
     streaming = true;
+    streamGeneration += 1;
     forceKeyframe = true;
   }
 
@@ -164,6 +186,7 @@ export function createFrameOutput({
     if (!streaming) return;
     sendCdp('Page.stopScreencast');
     streaming = false;
+    streamGeneration += 1;
   }
 
   function fixedRange() {
@@ -226,7 +249,9 @@ export function createFrameOutput({
     } else {
       outputEnabled = false;
       fixedBlocked = false;
+      forceKeyframe = false;
       resetAckTimeoutStreak();
+      clearInFlight();
       stopStream();
     }
     return {
@@ -377,6 +402,7 @@ export function createFrameOutput({
   }
 
   async function onScreencast(base64, sessionId) {
+    if (closed) return;
     stats.in_frames += 1;
     if (!hasClient || !hasClient()) {
       ackSession(sessionId);
@@ -403,15 +429,24 @@ export function createFrameOutput({
     }
     frameTokens -= 1;
     const png = Buffer.from(base64, 'base64');
+    const generation = streamGeneration;
     const force = forceKeyframe;
     forceKeyframe = false;
     let result;
     try {
       result = await processFrame(png, force);
     } catch (err) {
+      if (closed || generation !== streamGeneration || !outputEnabled || !streaming) return;
       stats.dropped += 1;
       ackSession(sessionId);
       console.error(`panel: compute frame failed: ${err.message}`);
+      return;
+    }
+    // The client can disconnect, output can be disabled, or the stream can be
+    // restarted while the worker is busy. Never deliver that stale frame.
+    if (closed || generation !== streamGeneration || !outputEnabled || !streaming) return;
+    if (hasClient && !hasClient()) {
+      ackSession(sessionId);
       return;
     }
     if (result.canvasW > 0 && result.canvasH > 0 && setViewportSize) {
@@ -465,10 +500,17 @@ export function createFrameOutput({
   return {
     start: startWorker,
     close() {
+      closed = true;
+      outputEnabled = false;
+      fixedBlocked = false;
+      forceKeyframe = false;
+      if (streaming) streamGeneration += 1;
+      streaming = false;
       clearInFlight();
-      if (worker) {
-        try { worker.kill(); } catch { /* ignore */ }
-        worker = null;
+      const proc = worker;
+      worker = null;
+      if (proc) {
+        try { proc.kill(); } catch { /* ignore */ }
       }
     },
     setMode,

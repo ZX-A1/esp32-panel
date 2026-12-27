@@ -506,7 +506,10 @@ esp_err_t panel_client_open(panel_client_t *client) {
     if (err != ESP_OK) return err;
     if (client->cfg.api_version) {
         err = panel_client_send_hello(client, client->cfg.api_version);
-        if (err != ESP_OK) return fail(client, err, "hello send failed");
+        if (err != ESP_OK) {
+            if (client->cfg.transport.close) client->cfg.transport.close(client->cfg.transport.ctx);
+            return fail(client, err, "hello send failed");
+        }
     }
     return ESP_OK;
 }
@@ -826,30 +829,55 @@ int panel_client_poll(panel_client_t *client, uint32_t timeout_ms) {
 
 esp_err_t panel_client_send_mouse(panel_client_t *client, int x, int y,
                                   const char *action, const char *button) {
-    char json[256];
-    int n = snprintf(json, sizeof(json),
-        "{\"type\":\"mouse\",\"action\":\"%s\",\"x\":%d,\"y\":%d,\"button\":\"%s\"}",
-        action ? action : "move", x, y, button ? button : "left");
-    if (n <= 0 || n >= (int)sizeof(json)) return ESP_ERR_INVALID_SIZE;
-    return panel_client_send_json(client, json);
+    if (!client) return ESP_ERR_INVALID_ARG;
+    cJSON *root = cJSON_CreateObject();
+    if (!root) return ESP_ERR_NO_MEM;
+    cJSON_AddStringToObject(root, "type", "mouse");
+    cJSON_AddStringToObject(root, "action", action ? action : "move");
+    cJSON_AddNumberToObject(root, "x", x);
+    cJSON_AddNumberToObject(root, "y", y);
+    cJSON_AddStringToObject(root, "button", button ? button : "left");
+    char *json = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json) return ESP_ERR_NO_MEM;
+    esp_err_t err = panel_client_send_json(client, json);
+    cJSON_free(json);
+    return err;
 }
 
 esp_err_t panel_client_send_wheel(panel_client_t *client, int x, int y, int dx, int dy) {
-    char json[192];
-    int n = snprintf(json, sizeof(json),
-        "{\"type\":\"wheel\",\"x\":%d,\"y\":%d,\"dx\":%d,\"dy\":%d}", x, y, dx, dy);
-    if (n <= 0 || n >= (int)sizeof(json)) return ESP_ERR_INVALID_SIZE;
-    return panel_client_send_json(client, json);
+    if (!client) return ESP_ERR_INVALID_ARG;
+    cJSON *root = cJSON_CreateObject();
+    if (!root) return ESP_ERR_NO_MEM;
+    cJSON_AddStringToObject(root, "type", "wheel");
+    cJSON_AddNumberToObject(root, "x", x);
+    cJSON_AddNumberToObject(root, "y", y);
+    cJSON_AddNumberToObject(root, "dx", dx);
+    cJSON_AddNumberToObject(root, "dy", dy);
+    char *json = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json) return ESP_ERR_NO_MEM;
+    esp_err_t err = panel_client_send_json(client, json);
+    cJSON_free(json);
+    return err;
 }
 
 esp_err_t panel_client_send_key(panel_client_t *client, const char *key,
                                 const char *code, int pressed, int vk) {
-    char json[256];
-    int n = snprintf(json, sizeof(json),
-        "{\"type\":\"key\",\"action\":\"%s\",\"key\":\"%s\",\"code\":\"%s\",\"vk\":%d}",
-        pressed ? "down" : "up", key ? key : "", code ? code : "", vk);
-    if (n <= 0 || n >= (int)sizeof(json)) return ESP_ERR_INVALID_SIZE;
-    return panel_client_send_json(client, json);
+    if (!client) return ESP_ERR_INVALID_ARG;
+    cJSON *root = cJSON_CreateObject();
+    if (!root) return ESP_ERR_NO_MEM;
+    cJSON_AddStringToObject(root, "type", "key");
+    cJSON_AddStringToObject(root, "action", pressed ? "down" : "up");
+    cJSON_AddStringToObject(root, "key", key ? key : "");
+    cJSON_AddStringToObject(root, "code", code ? code : "");
+    cJSON_AddNumberToObject(root, "vk", vk);
+    char *json = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json) return ESP_ERR_NO_MEM;
+    esp_err_t err = panel_client_send_json(client, json);
+    cJSON_free(json);
+    return err;
 }
 
 void panel_client_set_frame_cb(panel_client_t *client, panel_frame_cb cb, void *user) {
