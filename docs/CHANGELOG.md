@@ -2,6 +2,11 @@
 
 # Changelog
 
+## 0.17.4 — 2026-12-27
+
+- Split the PC runtime into three clearer parts: `frame-output.mjs` owns the frame worker and fixed/ACK output pipeline; `browser.mjs` owns browser launch and the CDP connection; `panel.mjs` keeps the panel HTTP/WS, API/input routing and lifecycle, and `gateway.mjs` keeps multi-account forwarding
+- No protocol or output behavior changed; the 34-test suite (including the dirty ACK timeout regression) passes
+
 ## 0.17.3 — 2026-12-27
 
 - Added `ack_timeout_fail_count` (default 2): consecutive dirty-frame ACK timeouts now stop image output and send an `output_error` project interrupt; any received `frame_ack` resets the streak

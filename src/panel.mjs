@@ -6,11 +6,14 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import os from 'node:os';
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launchBrowser } from './browser.mjs';
+import { launchBrowser, connectCdp, resolveUpstream } from './browser.mjs';
+import {
+  INTERRUPT_PROJECT, INTERRUPT_USER, MAX_INTERRUPT_PAYLOAD,
+  buildFrame, buildInterrupt, isSmallRectFrame, createFrameOutput,
+} from './frame-output.mjs';
 import { applyResourceLimits } from './resources.mjs';
 import { DEFAULT_VIEWPORT, getViewport } from './presets.mjs';
 import { loadLaunchProfiles, getLaunchProfile } from './launch-profiles.mjs';
@@ -33,23 +36,7 @@ const DEFAULTS = {
   dirty_threshold: 8, full_rect_ratio: 0.6, small_rect_ratio: 0.25,
   big_frame_every: 30, fixed_fps_min: 1, fixed_fps_max: 60,
 };
-const HEADER_SIZE = 27;
-const INTERRUPT_HEADER_SIZE = 16;
-const MAX_INTERRUPT_PAYLOAD = 4096;
-export const INTERRUPT_PROJECT = 1;
-export const INTERRUPT_USER = 2;
-const FLAG_KEYFRAME = 1;
-
-function cWorkerCandidates() {
-  return [
-    path.join(ROOT, 'panel_worker.exe'),
-    path.join(ROOT, 'worker', 'panel_worker.exe'),
-  ];
-}
-
-function findCWorker() {
-  return cWorkerCandidates().find((file) => existsSync(file)) || '';
-}
+export { INTERRUPT_PROJECT, INTERRUPT_USER, buildFrame, buildInterrupt, isSmallRectFrame };
 
 // Interrupt intent comes from the user's message content, never from a
 // server-side guess about the message type.
@@ -66,40 +53,6 @@ export function loadConfig(file) {
   if (!existsSync(file)) throw new Error(`config not found: ${file}`);
   const raw = readFileSync(file, 'utf8');
   return { ...DEFAULTS, ...JSON.parse(raw) };
-}
-
-export function isSmallRectFrame(w, h, canvasW, canvasH, flags, ratio) {
-  if (flags & 1) return false; // full/keyframe
-  if (!canvasW || !canvasH) return false;
-  return w * h <= canvasW * canvasH * ratio;
-}
-
-export function buildFrame({ seq, keyframe, rect, ts, sealed }) {
-  const head = Buffer.alloc(HEADER_SIZE);
-  head.write('PNL1', 0, 'ascii');
-  head[4] = 1; // version
-  head[5] = keyframe ? FLAG_KEYFRAME : 0;
-  head[6] = 1; // JPEG
-  head.writeUInt16LE(rect.x, 7);
-  head.writeUInt16LE(rect.y, 9);
-  head.writeUInt16LE(rect.w, 11);
-  head.writeUInt16LE(rect.h, 13);
-  head.writeUInt32LE(seq >>> 0, 15);
-  head.writeUInt32LE(ts >>> 0, 19);
-  head.writeUInt32LE(sealed.length >>> 0, 23);
-  return Buffer.concat([head, sealed]);
-}
-
-export function buildInterrupt({ seq, ts, sealed, kind = INTERRUPT_PROJECT }) {
-  const head = Buffer.alloc(INTERRUPT_HEADER_SIZE);
-  head.write('INT1', 0, 'ascii');
-  head[4] = 1; // version
-  head[5] = kind === INTERRUPT_USER ? INTERRUPT_USER : INTERRUPT_PROJECT;
-  head[6] = 1; // JSON
-  head[7] = 0;
-  head.writeUInt32LE(seq >>> 0, 8);
-  head.writeUInt32LE(ts >>> 0, 12);
-  return Buffer.concat([head, sealed]);
 }
 
 export class TextWebSocket {
@@ -199,15 +152,6 @@ function arg(name, fallback) {
   return index >= 0 ? process.argv[index + 1] : fallback;
 }
 
-async function resolveUpstream(remote) {
-  const res = await fetch(new URL('/json/list', remote));
-  if (!res.ok) throw new Error(`DevTools /json/list: HTTP ${res.status}`);
-  const targets = await res.json();
-  const page = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
-  if (!page) throw new Error('no page target');
-  return page.webSocketDebuggerUrl;
-}
-
 const BUTTONS = { left: 1, right: 2, middle: 4, back: 8, forward: 16 };
 function modifiers(raw) {
   let bits = 0;
@@ -229,7 +173,6 @@ async function main() {
   const tempProfile = !configuredProfile;
   const profileDir = configuredProfile
     || mkdtempSync(path.join(os.tmpdir(), 'esp32-panel-profile-'));
-  let fixedMode = false; // fixed output is opt-in via API only
   let viewportSpec;
   try {
     viewportSpec = getViewport(arg('preset', DEFAULT_VIEWPORT));
@@ -280,38 +223,16 @@ async function main() {
     mobile: preset.viewport.mobile,
   };
   let lastFrame = null;
-  let pendingCalls = new Map();
-
   let client = null;
-  let upstream = null;
+  let cdp = null;
+  let output = null;
   let closed = false;
-  let seq = 0;
-  let cdpId = 0;
-  let frameTokens = 1;
-  let tokenAt = Date.now();
-  let streaming = false;
-  let outputEnabled = false;
-  let smallSinceBig = 0;
   let buttons = 0;
   let move = null;
   let wheel = null;
   let flushTimer = null;
   let interruptSeq = 0;
-  let forceKeyframe = false;
-  let inFlight = []; // [{ sessionId, seq, timer }]
-  let lookahead = null; // { result, sessionId } computed while window is full
-  const ackWindow = 1;
-  const smallRectRatio = Math.max(0.01, Math.min(0.6, Number(config.small_rect_ratio) || 0.25));
-  const bigFrameEvery = Math.max(0, Math.floor(Number(config.big_frame_every) || 0));
-  const ackTimeoutFailCount = Math.max(1, Math.floor(Number(config.ack_timeout_fail_count) || 2));
-  let fixedTargetFps = 0;
-  let fixedBlocked = false;
-  let ackTimeoutStreak = 0;
   let rateHint = null;
-  let worker = null;
-  let workerBuf = Buffer.alloc(0);
-  let workerPending = null;
-  let computeChain = Promise.resolve();
   let apiVersion = DEFAULT_API_VERSION;
   let cdpVersion = DEFAULT_CDP_VERSION;
   let helloSeen = false;
@@ -333,6 +254,7 @@ async function main() {
       const image = lastFrame
         ? { width: lastFrame.width, height: lastFrame.height }
         : { width: viewport.width, height: viewport.height };
+      const out = output.snapshot();
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       res.end(JSON.stringify({
         ok: true,
@@ -342,31 +264,32 @@ async function main() {
         canvas: { width: viewport.width, height: viewport.height },
         viewport,
         last_frame: lastFrame,
-        streaming,
-        seq,
+        streaming: out.streaming,
+        seq: out.seq,
         updated_at: lastFrame ? lastFrame.at : null,
       }));
       return;
     }
     if (req.url === '/health') {
+      const out = output.snapshot();
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({
-        ok: true, streaming, client: Boolean(client), viewport,
+        ok: true, streaming: out.streaming, client: Boolean(client), viewport,
         launch_profile: launchProfile.id,
         preset: preset.id, api_version: apiVersion, api_versions: API_VERSIONS,
         cdp_version: cdpVersion, cdp_versions: CDP_VERSIONS,
         hello_seen: helloSeen,
-        fixed_mode: fixedMode, fixed_target_fps: fixedTargetFps,
-        fixed_blocked: fixedBlocked, small_rect_ratio: smallRectRatio,
-        big_frame_every: bigFrameEvery, small_since_big: smallSinceBig,
-        ack_timeout_fail_count: ackTimeoutFailCount,
-        image_enabled: outputEnabled,
-        image_mode: outputEnabled ? (fixedMode ? 'fixed' : 'ack') : 'off',
+        fixed_mode: out.fixed_mode, fixed_target_fps: out.fixed_target_fps,
+        fixed_blocked: out.fixed_blocked, small_rect_ratio: out.small_rect_ratio,
+        big_frame_every: out.big_frame_every, small_since_big: out.small_since_big,
+        ack_timeout_fail_count: out.ack_timeout_fail_count,
+        image_enabled: out.image_enabled,
+        image_mode: out.image_mode,
         viewport_preset: preset.id,
         rate_hint: rateHint,
-        in_flight: inFlight.length,
+        in_flight: out.in_flight,
         limits, browser_pid: browser?.pid || null,
-        seq, stats,
+        seq: out.seq, stats,
       }));
       return;
     }
@@ -394,26 +317,12 @@ async function main() {
   });
 
   function send(method, params = {}, id = null) {
-    if (!upstream || upstream.readyState !== 1) return null;
-    const callId = id !== null ? id : -++cdpId;
-    upstream.send(JSON.stringify({ id: callId, method, params }));
-    return callId;
+    return cdp ? cdp.send(method, params, id) : null;
   }
 
   function call(method, params = {}, timeoutMs = 3000) {
-    return new Promise((resolve, reject) => {
-      if (!upstream || upstream.readyState !== 1) {
-        reject(new Error('CDP not connected'));
-        return;
-      }
-      const id = -++cdpId;
-      const timer = setTimeout(() => {
-        pendingCalls.delete(id);
-        reject(new Error(`CDP timeout: ${method}`));
-      }, timeoutMs);
-      pendingCalls.set(id, { resolve, reject, timer });
-      send(method, params, id);
-    });
+    if (!cdp) return Promise.reject(new Error('CDP not connected'));
+    return cdp.call(method, params, timeoutMs);
   }
 
   async function detectCdpVersion() {
@@ -459,88 +368,9 @@ async function main() {
     }
   }
 
-  function extractCWorker() {
-    return findCWorker() || cWorkerCandidates()[0];
-  }
-
-  function startWorker() {
-    const cexe = extractCWorker();
-    const args = [
-      '--quality', String(config.quality),
-      '--keyframe-ms', String(config.keyframe_ms),
-      '--dirty-threshold', String(config.dirty_threshold),
-      '--full-ratio', String(config.full_rect_ratio),
-    ];
-    if (!existsSync(cexe)) throw new Error(`C worker not available: ${cexe}`);
-    console.log('compute: c');
-    worker = spawn(cexe, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
-    worker.stdout.on('data', (chunk) => {
-      workerBuf = workerBuf.length ? Buffer.concat([workerBuf, chunk]) : chunk;
-      while (workerPending && workerBuf.length >= 17) {
-        const jpegLen = workerBuf.readUInt32LE(13);
-        if (workerBuf.length < 17 + jpegLen) break;
-        const result = {
-          x: workerBuf.readUInt16LE(0), y: workerBuf.readUInt16LE(2),
-          w: workerBuf.readUInt16LE(4), h: workerBuf.readUInt16LE(6),
-          canvasW: workerBuf.readUInt16LE(8), canvasH: workerBuf.readUInt16LE(10),
-          flags: workerBuf[12],
-          jpeg: workerBuf.subarray(17, 17 + jpegLen),
-        };
-        workerBuf = workerBuf.subarray(17 + jpegLen);
-        const pending = workerPending;
-        workerPending = null;
-        pending.resolve(result);
-      }
-    });
-    worker.stderr.on('data', (chunk) => {
-      const text = chunk.toString().trim();
-      if (text) console.error(`worker: ${text}`);
-    });
-    worker.on('exit', (code) => {
-      if (workerPending) {
-        workerPending.reject(new Error(`frame worker exited (${code})`));
-        workerPending = null;
-      }
-      worker = null;
-      console.error(`panel: frame worker exited (${code})`);
-    });
-  }
-
-  function processFrame(png, force) {
-    const run = () => new Promise((resolve, reject) => {
-      if (!worker || worker.killed) { reject(new Error('frame worker unavailable')); return; }
-      const head = Buffer.alloc(5);
-      head.writeUInt32LE(png.length, 0);
-      head[4] = force ? 1 : 0;
-      workerPending = { resolve, reject };
-      worker.stdin.write(Buffer.concat([head, png]));
-    });
-    const task = computeChain.then(run, run);
-    computeChain = task.catch(() => {});
-    return task;
-  }
-
-  function startStream() {
-    if (!outputEnabled) return;
-    if (streaming) return;
-    send('Page.enable');
-    // No Emulation override: the launch viewport is the frame-size authority.
-    send('Page.startScreencast', {
-      format: 'png', everyNthFrame: 1,
-    });
-    streaming = true;
-    forceKeyframe = true;
-  }
-
-  function stopStream() {
-    if (!streaming) return;
-    send('Page.stopScreencast');
-    streaming = false;
-  }
-
   function flushInput() {
     if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
-    if (!upstream || upstream.readyState !== 1) { move = null; wheel = null; return; }
+    if (!cdp || !cdp.isOpen()) { move = null; wheel = null; return; }
     if (move) {
       const m = move; move = null;
       send('Input.dispatchMouseEvent', {
@@ -635,90 +465,32 @@ async function main() {
       return;
     }
     await applyViewport(next);
-    forceKeyframe = true;
+    output.markKeyframe();
     sendApiResult(id, { ok: true, result: { ...viewport } });
   }
 
-  function fixedRange() {
-    const min = Math.max(1, Math.floor(Number(config.fixed_fps_min) || 1));
-    const max = Math.min(120, Math.floor(Number(config.fixed_fps_max) || 60));
-    return { min, max: Math.max(min, max) };
-  }
-
-  function resetAckTimeoutStreak() {
-    ackTimeoutStreak = 0;
-    stats.ack_timeout_streak = 0;
-  }
-
   function handleSetOutputMode(id, raw) {
-    const mode = String(raw?.mode || 'ack').toLowerCase();
-    if (mode === 'ack') {
-      fixedMode = false;
-      fixedTargetFps = 0;
-      fixedBlocked = false;
-      smallSinceBig = 0;
-      resetAckTimeoutStreak();
-      sendApiResult(id, { ok: true, result: { mode: 'ack', enabled: outputEnabled } });
-      return;
+    try {
+      sendApiResult(id, { ok: true, result: output.setMode(raw) });
+    } catch (err) {
+      apiError(id, err.code || 'bad_params', err.message);
     }
-    if (mode === 'fixed') {
-      const fps = Number(raw?.fps);
-      const { min, max } = fixedRange();
-      if (!Number.isInteger(fps) || fps < min || fps > max) {
-        apiError(id, 'bad_params', `fps must be an integer in ${min}..${max}`);
-        return;
-      }
-      fixedMode = true;
-      fixedTargetFps = fps;
-      fixedBlocked = false;
-      smallSinceBig = 0;
-      resetAckTimeoutStreak();
-      sendApiResult(id, { ok: true, result: { mode: 'fixed', fps, enabled: outputEnabled } });
-      return;
-    }
-    apiError(id, 'bad_params', 'mode must be ack or fixed');
   }
 
   function handleSetOutputEnabled(id, raw) {
-    const enabled = raw?.enabled;
-    if (typeof enabled !== 'boolean') {
-      apiError(id, 'bad_params', 'enabled must be true or false');
-      return;
+    try {
+      sendApiResult(id, { ok: true, result: output.setEnabled(raw) });
+    } catch (err) {
+      apiError(id, err.code || 'bad_params', err.message);
     }
-    if (enabled) {
-      if (fixedMode && fixedTargetFps <= 0) {
-        apiError(id, 'fixed_fps_required', 'select fixed mode with fps first');
-        return;
-      }
-      outputEnabled = true;
-      forceKeyframe = true;
-      smallSinceBig = 0;
-      resetAckTimeoutStreak();
-      if (!streaming) startStream();
-    } else {
-      outputEnabled = false;
-      fixedBlocked = false;
-      resetAckTimeoutStreak();
-      stopStream();
-    }
-    sendApiResult(id, {
-      ok: true,
-      result: {
-        enabled: outputEnabled,
-        mode: fixedMode ? 'fixed' : 'ack',
-        fps: fixedMode ? fixedTargetFps : undefined,
-        streaming,
-      },
-    });
   }
 
   function handleRequestKeyframe(id) {
-    if (!outputEnabled) {
-      apiError(id, 'output_disabled', 'enable image output before requesting a keyframe');
-      return;
+    try {
+      sendApiResult(id, { ok: true, result: output.requestKeyframe() });
+    } catch (err) {
+      apiError(id, err.code || 'bad_params', err.message);
     }
-    forceKeyframe = true;
-    sendApiResult(id, { ok: true, result: { keyframe: 'queued' } });
   }
 
   function handleApi(msg) {
@@ -806,12 +578,12 @@ async function main() {
       return;
     }
     if (msg.type === 'frame_ack') {
-      onClientFrameAck(Number(msg.seq) || 0, msg);
+      output.onFrameAck(Number(msg.seq) || 0, msg);
       return;
     }
     if (msg.type === 'interrupt') {
       const code = String(msg.code || '').slice(0, 64);
-      if (code === 'keyframe') forceKeyframe = true;
+      if (code === 'keyframe') output.markKeyframe();
       sendInterrupt(INTERRUPT_USER, 'user_ack', { code });
       return;
     }
@@ -899,125 +671,8 @@ async function main() {
     stats.dropped += 1; // file / navigation / arbitrary CDP commands are dropped
   }
 
-  function sendFrame(rect, jpegBytes, keyframe, canvasW = viewport.width, canvasH = viewport.height) {
-    const outSeq = ++seq;
-    const packet = buildFrame({
-      seq: outSeq, keyframe, rect, ts: Date.now() & 0xffffffff, sealed: jpegBytes,
-    });
-    if (client && !client.closed) client.sendBinary(packet);
-    lastFrame = {
-      seq: outSeq, width: canvasW, height: canvasH,
-      rect: { ...rect }, keyframe: Boolean(keyframe), at: Date.now(),
-    };
-    stats.out_frames += 1;
-    return outSeq;
-  }
-
-  function ackSession(sessionId) {
-    if (sessionId !== undefined && sessionId !== null) {
-      send('Page.screencastFrameAck', { sessionId });
-    }
-  }
-
-  function failOutput(reason, seq) {
-    if (!outputEnabled && !streaming) return;
-    outputEnabled = false;
-    fixedBlocked = false;
-    forceKeyframe = false;
-    resetAckTimeoutStreak();
-    stopStream();
-    for (const item of inFlight) {
-      if (item.timer) clearTimeout(item.timer);
-    }
-    inFlight = [];
-    lookahead = null;
-    console.error(`panel: output disabled: ${reason}`);
-    sendInterrupt(INTERRUPT_PROJECT, 'output_error', { reason, seq });
-  }
-
-  function sendProcessed(result, sessionId) {
-    const rect = { x: result.x, y: result.y, w: result.w, h: result.h };
-    const outSeq = sendFrame(rect, Buffer.from(result.jpeg), Boolean(result.flags & 1),
-      result.canvasW, result.canvasH);
-    const item = {
-      sessionId, seq: outSeq, sentAt: Date.now(), timer: null,
-      heartbeat: Boolean(result.flags & 1),
-    };
-    item.timer = setTimeout(() => {
-      stats.ack_timeouts += 1;
-      ackTimeoutStreak += 1;
-      stats.ack_timeout_streak = ackTimeoutStreak;
-      if (item.heartbeat) {
-        failOutput(`heartbeat ACK timeout seq=${outSeq}`, outSeq);
-        return;
-      }
-      if (ackTimeoutStreak >= ackTimeoutFailCount) {
-        failOutput(`dirty ACK timeout streak=${ackTimeoutStreak} seq=${outSeq}`, outSeq);
-        return;
-      }
-      removeInFlight(outSeq);
-    }, Math.max(100, Number(config.ack_timeout_ms) || 30000));
-    inFlight.push(item);
-    // ACK Chrome now, before the ESP ACK: Chrome can produce the next frame
-    // while the ESP window is still filling.
-    ackSession(sessionId);
-  }
-
-  function pumpLookahead() {
-    if (!lookahead || inFlight.length >= ackWindow) return;
-    const next = lookahead;
-    lookahead = null;
-    sendProcessed(next.result, next.sessionId);
-  }
-
-  function removeInFlight(seq) {
-    const i = inFlight.findIndex((x) => x.seq === seq);
-    if (i < 0) return false;
-    const [item] = inFlight.splice(i, 1);
-    if (item.timer) clearTimeout(item.timer);
-    pumpLookahead();
-    if (fixedMode && inFlight.length === 0 && !lookahead) fixedBlocked = false;
-    return true;
-  }
-
-  // Client ACK is part of frame processing, not CDP message routing.
-  function onClientFrameAck(seqValue, msg = {}) {
-    stats.frame_acks += 1;
-    resetAckTimeoutStreak();
-    const item = inFlight.find((x) => x.seq === seqValue);
-    if (item) {
-      const rtt = Math.max(0, Date.now() - item.sentAt);
-      stats.ack_rtt_ms = rtt;
-      stats.ack_rtt_sum += rtt;
-      stats.ack_rtt_count += 1;
-      stats.ack_rtt_avg_ms = Math.round(stats.ack_rtt_sum / stats.ack_rtt_count);
-      stats.ack_rtt_max_ms = Math.max(stats.ack_rtt_max_ms, rtt);
-      stats.ack_rtt_min_ms = stats.ack_rtt_min_ms === 0 ? rtt : Math.min(stats.ack_rtt_min_ms, rtt);
-      const procUs = Number(msg.proc_us);
-      const ackUs = Number(msg.ack_us);
-      if (Number.isFinite(procUs) && procUs >= 0) {
-        stats.esp_proc_sum += procUs / 1000;
-        stats.esp_proc_count += 1;
-        stats.esp_proc_avg_ms = Math.round(stats.esp_proc_sum / stats.esp_proc_count);
-      }
-      if (Number.isFinite(ackUs) && ackUs >= 0) {
-        stats.esp_ack_sum += ackUs / 1000;
-        stats.esp_ack_count += 1;
-        stats.esp_ack_avg_ms = Math.round(stats.esp_ack_sum / stats.esp_ack_count);
-        const net = Math.max(0, rtt - ackUs / 1000);
-        stats.esp_net_sum += net;
-        stats.esp_net_count += 1;
-        stats.esp_net_avg_ms = Math.round(stats.esp_net_sum / stats.esp_net_count);
-      }
-      if (stats.ack_rtt_count % 30 === 0) {
-        console.log(`rtt ack=${rtt}ms avg=${stats.ack_rtt_avg_ms}ms proc=${stats.esp_proc_avg_ms}ms net=${stats.esp_net_avg_ms}ms`);
-      }
-    }
-    removeInFlight(seqValue);
-  }
-
   function sendInterrupt(kind, code, payload) {
-    if (code === 'keyframe') forceKeyframe = true;
+    if (code === 'keyframe' && output) output.markKeyframe();
     const body = Buffer.from(JSON.stringify({ kind, code, payload, ts: Date.now() }), 'utf8');
     if (body.length > MAX_INTERRUPT_PAYLOAD) return false;
     if (!client || client.closed) return false;
@@ -1032,127 +687,54 @@ async function main() {
     return true;
   }
 
-  function isSmallFrame(result) {
-    return isSmallRectFrame(result.w, result.h, result.canvasW || viewport.width,
-      result.canvasH || viewport.height, result.flags, smallRectRatio);
+  output = createFrameOutput({
+    root: ROOT, config, stats,
+    getViewport: () => viewport,
+    hasClient: () => Boolean(client && !client.closed),
+    sendBinary: (packet) => { if (client && !client.closed) client.sendBinary(packet); },
+    sendCdp: send,
+    sendInterrupt,
+    setViewportSize: (width, height) => { viewport = { width, height }; },
+    onFrame: (frame) => { lastFrame = frame; },
+  });
+  output.start();
+  try {
+    cdp = await connectCdp(upstreamUrl, {
+      onEvent: (msg) => {
+        if (msg.method === 'Page.screencastFrame') {
+          output.onScreencast(String(msg.params?.data || ''), msg.params?.sessionId)
+            .catch((err) => console.error(`panel: screencast failed: ${err.message}`));
+        }
+      },
+      onMalformed: () => { stats.dropped += 1; },
+      onClose: () => {
+        sendInterrupt(INTERRUPT_PROJECT, 'upstream_closed', {});
+        shutdown(1);
+      },
+      onError: () => shutdown(1),
+    });
+  } catch (err) {
+    try { output.close(); } catch { /* ignore */ }
+    throw err;
   }
-
-  async function onScreencast(base64, sessionId) {
-    stats.in_frames += 1;
-    if (!client || client.closed) {
-      ackSession(sessionId);
-      return;
+  send('Page.enable');
+  await detectCdpVersion();
+  await applyViewport(preset.viewport);
+  await loadViewport();
+  const onListen = () => {
+    const addr = server.address();
+    const actualPort = addr && typeof addr === 'object' ? addr.port : 0;
+    const actualPipe = ipcPipe || (typeof addr === 'string' ? addr : '');
+    console.log(actualPipe
+      ? `panel: pipe ${actualPipe} -> ${upstreamUrl}`
+      : `panel: ws://${host}:${actualPort}/panel -> ${upstreamUrl}`);
+    console.log(`viewport: ${viewport.width}x${viewport.height}`);
+    if (process.send) {
+      process.send({ type: 'ready', port: actualPort, pipe: actualPipe, pid: process.pid });
     }
-    const fixedActive = fixedMode && fixedTargetFps > 0 && !fixedBlocked;
-    if (!fixedActive) {
-      if (inFlight.length < ackWindow) pumpLookahead();
-      if (inFlight.length >= ackWindow && lookahead) {
-        // Chrome should not produce a third frame here; ACK it to avoid a stall.
-        stats.window_skip += 1;
-        ackSession(sessionId);
-        return;
-      }
-    }
-    const now = Date.now();
-    const fps = Math.max(1, fixedActive ? fixedTargetFps : config.fps);
-    frameTokens = Math.min(2, frameTokens + (now - tokenAt) / 1000 * fps);
-    tokenAt = now;
-    if (frameTokens < 1) {
-      stats.throttled += 1;
-      ackSession(sessionId);
-      return;
-    }
-    frameTokens -= 1;
-    const png = Buffer.from(base64, 'base64');
-    const force = forceKeyframe;
-    forceKeyframe = false;
-    let result;
-    try {
-      result = await processFrame(png, force);
-    } catch (err) {
-      stats.dropped += 1;
-      ackSession(sessionId);
-      console.error(`panel: compute frame failed: ${err.message}`);
-      return;
-    }
-    if (result.canvasW > 0 && result.canvasH > 0) {
-      viewport = { width: result.canvasW, height: result.canvasH };
-    }
-    if (result.flags & 2) {
-      stats.no_change += 1;
-      ackSession(sessionId);
-      return;
-    }
-    const useFixed = fixedMode && fixedTargetFps > 0 && !fixedBlocked && isSmallFrame(result);
-    if (fixedMode && fixedTargetFps > 0 && !useFixed) {
-      fixedBlocked = true;
-      if (result.flags & 1) stats.fixed_full_ack += 1;
-      else stats.fixed_large_ack += 1;
-    } else if (useFixed) {
-      stats.fixed_small += 1;
-      smallSinceBig += 1;
-      if (bigFrameEvery > 0 && smallSinceBig >= bigFrameEvery) {
-        // The next PNL1 frame must be a full frame and will take the ACK path.
-        forceKeyframe = true;
-        smallSinceBig = 0;
-      }
-    }
-    if (result.flags & 1) smallSinceBig = 0;
-    if (!useFixed && inFlight.length >= ackWindow) {
-      // Compute ahead while the ACK window is full.
-      lookahead = { result, sessionId };
-      return;
-    }
-    sendProcessed(result, sessionId);
-  }
-
-  startWorker();
-  upstream = new WebSocket(upstreamUrl);
-  upstream.addEventListener('open', async () => {
-    send('Page.enable');
-    await detectCdpVersion();
-    await applyViewport(preset.viewport);
-    await loadViewport();
-    const onListen = () => {
-      const addr = server.address();
-      const actualPort = addr && typeof addr === 'object' ? addr.port : 0;
-      const actualPipe = ipcPipe || (typeof addr === 'string' ? addr : '');
-      console.log(actualPipe
-        ? `panel: pipe ${actualPipe} -> ${upstreamUrl}`
-        : `panel: ws://${host}:${actualPort}/panel -> ${upstreamUrl}`);
-      console.log(`viewport: ${viewport.width}x${viewport.height}`);
-      if (process.send) {
-        process.send({ type: 'ready', port: actualPort, pipe: actualPipe, pid: process.pid });
-      }
-    };
-    if (ipcPipe) server.listen(ipcPipe, onListen);
-    else server.listen(port, host, onListen);
-  });
-  upstream.addEventListener('message', (event) => {
-    if (typeof event.data !== 'string') { stats.dropped += 1; return; }
-    let msg;
-    try { msg = JSON.parse(event.data); } catch { stats.dropped += 1; return; }
-    if (msg.id !== undefined && pendingCalls.has(msg.id)) {
-      const pending = pendingCalls.get(msg.id);
-      clearTimeout(pending.timer);
-      pendingCalls.delete(msg.id);
-      if (msg.error) pending.reject(new Error(msg.error.message || 'CDP error'));
-      else pending.resolve(msg.result || {});
-      return;
-    }
-    if (msg.method === 'Page.screencastFrame') {
-      onScreencast(String(msg.params?.data || ''), msg.params?.sessionId)
-        .catch((err) => console.error(`panel: screencast failed: ${err.message}`));
-      return;
-    }
-    // All other CDP events stay internal. ESP only sees project/user INT1 and
-    // explicit API results, never raw CDP.
-  });
-  upstream.addEventListener('close', () => {
-    sendInterrupt(INTERRUPT_PROJECT, 'upstream_closed', {});
-    shutdown(1);
-  });
-  upstream.addEventListener('error', () => shutdown(1));
+  };
+  if (ipcPipe) server.listen(ipcPipe, onListen);
+  else server.listen(port, host, onListen);
 
   server.on('upgrade', (req, socket, head) => {
     if (req.url !== '/panel' || !req.headers['sec-websocket-key']) {
@@ -1162,9 +744,7 @@ async function main() {
       const old = client;
       client = null;
       old.close();
-      for (const item of inFlight) if (item.timer) clearTimeout(item.timer);
-      inFlight = [];
-      lookahead = null;
+      output.dropInFlight();
     }
     socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
       + `Sec-WebSocket-Accept: ${acceptKey(req.headers['sec-websocket-key'])}\r\n\r\n`);
@@ -1176,17 +756,14 @@ async function main() {
       if (client !== conn) return;
       client = null;
       flushInput();
-      stopStream();
-      for (const item of inFlight) if (item.timer) clearTimeout(item.timer);
-      inFlight = [];
-      lookahead = null;
+      output.stopForClient();
     };
-    stopStream();
-    startStream();
+    output.restartStream();
+    const out = output.snapshot();
     sendInterrupt(INTERRUPT_PROJECT, 'panel_ready', {
       width: viewport.width, height: viewport.height, fps: config.fps,
       preset: preset.id,
-      image_enabled: outputEnabled, image_mode: outputEnabled ? (fixedMode ? 'fixed' : 'ack') : 'off',
+      image_enabled: out.image_enabled, image_mode: out.image_mode,
       api_versions: API_VERSIONS, api_version: DEFAULT_API_VERSION,
       cdp_version: cdpVersion, cdp_versions: CDP_VERSIONS,
     });
@@ -1196,12 +773,7 @@ async function main() {
     if (closed) return;
     closed = true;
     if (flushTimer) clearTimeout(flushTimer);
-    for (const pending of pendingCalls.values()) {
-      clearTimeout(pending.timer);
-      pending.reject(new Error('shutdown'));
-    }
-    pendingCalls.clear();
-    try { if (worker) worker.kill(); } catch { /* ignore */ }
+    try { if (output) output.close(); } catch { /* ignore */ }
     try { if (browser) browser.stop(); } catch { /* ignore */ }
     if (tempProfile) {
       try {
@@ -1209,7 +781,7 @@ async function main() {
       } catch { /* best effort */ }
     }
     try { if (client) client.close(); } catch { /* ignore */ }
-    try { upstream.close(); } catch { /* ignore */ }
+    try { if (cdp) cdp.close(); } catch { /* ignore */ }
     server.close(() => process.exit(code));
     setTimeout(() => process.exit(code), 1000);
   }

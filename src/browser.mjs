@@ -129,3 +129,111 @@ export async function launchBrowser({
     },
   };
 }
+
+// Resolve a remote DevTools endpoint's first page target.
+export async function resolveUpstream(remote) {
+  const res = await fetch(new URL('/json/list', remote));
+  if (!res.ok) throw new Error(`DevTools /json/list: HTTP ${res.status}`);
+  const targets = await res.json();
+  const page = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+  if (!page) throw new Error('no page target');
+  return page.webSocketDebuggerUrl;
+}
+
+// One persistent page-target CDP connection. All send/call/pending state stays
+// inside this closure; non-response events and close conditions go to callbacks.
+export async function connectCdp(url, {
+  onEvent = () => {}, onClose = () => {}, onError = () => {}, onMalformed = () => {},
+} = {}) {
+  const ws = new WebSocket(url);
+  const pending = new Map();
+  let cdpId = 0;
+  let opened = false;
+  let finished = false;
+  let manualClose = false;
+  let resolveOpen;
+  let rejectOpen;
+  const ready = new Promise((resolve, reject) => { resolveOpen = resolve; rejectOpen = reject; });
+
+  function rejectPending(err) {
+    for (const pendingCall of pending.values()) {
+      clearTimeout(pendingCall.timer);
+      pendingCall.reject(err);
+    }
+    pending.clear();
+  }
+
+  ws.addEventListener('open', () => {
+    opened = true;
+    resolveOpen();
+  });
+  ws.addEventListener('message', (event) => {
+    if (typeof event.data !== 'string') { onMalformed(); return; }
+    let msg;
+    try { msg = JSON.parse(event.data); } catch { onMalformed(); return; }
+    if (msg.id !== undefined && pending.has(msg.id)) {
+      const pendingCall = pending.get(msg.id);
+      clearTimeout(pendingCall.timer);
+      pending.delete(msg.id);
+      if (msg.error) pendingCall.reject(new Error(msg.error.message || 'CDP error'));
+      else pendingCall.resolve(msg.result || {});
+      return;
+    }
+    onEvent(msg);
+  });
+  ws.addEventListener('close', () => {
+    if (finished) return;
+    finished = true;
+    rejectPending(new Error('CDP closed'));
+    if (!opened) {
+      rejectOpen(new Error('CDP connection closed'));
+      return;
+    }
+    if (!manualClose) onClose();
+  });
+  ws.addEventListener('error', () => {
+    if (!opened) {
+      if (!finished) {
+        finished = true;
+        rejectOpen(new Error('CDP connection failed'));
+      }
+      return;
+    }
+    if (!manualClose) onError();
+  });
+  await ready;
+
+  return {
+    send(method, params = {}, id = null) {
+      if (ws.readyState !== 1) return null;
+      const callId = id !== null ? id : -++cdpId;
+      ws.send(JSON.stringify({ id: callId, method, params }));
+      return callId;
+    },
+    call(method, params = {}, timeoutMs = 3000) {
+      return new Promise((resolve, reject) => {
+        if (ws.readyState !== 1) {
+          reject(new Error('CDP not connected'));
+          return;
+        }
+        const id = -++cdpId;
+        const timer = setTimeout(() => {
+          pending.delete(id);
+          reject(new Error(`CDP timeout: ${method}`));
+        }, timeoutMs);
+        pending.set(id, { resolve, reject, timer });
+        this.send(method, params, id);
+      });
+    },
+    isOpen() {
+      return ws.readyState === 1;
+    },
+    close() {
+      if (finished) return;
+      manualClose = true;
+      finished = true;
+      try { ws.close(); } catch { /* ignore */ }
+      rejectPending(new Error('CDP closed'));
+    },
+  };
+}

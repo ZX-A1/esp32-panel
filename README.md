@@ -15,7 +15,7 @@ It is a single-PC/small-team tool, not a cloud or multi-tenant platform.
 
 ### Download
 
-Ready-to-run Windows package: [esp32-panel-0.17.3-win-x64.zip](release/esp32-panel-0.17.3-win-x64.zip)
+Ready-to-run Windows package: [esp32-panel-0.17.4-win-x64.zip](release/esp32-panel-0.17.4-win-x64.zip)
 
 Unzip it and run `panel.exe` directly. Node.js, Python, and the C compiler are not required. The archive contains `panel.exe`, `panel_worker.exe`, `app.bundle.cjs`, `config/`, and `tools/job.ps1`.
 
@@ -62,7 +62,8 @@ with a user-supplied value and a bounded range.
 ```text
 control.mjs        SQLite accounts, scrypt password, HMAC tokens
 gateway.mjs        login, session allocation, raw WebSocket proxy
-panel.mjs          per-account Chromium/CDP/PNL1/INT1/API/ACK
+panel.mjs          per-account WS/API/input and CDP orchestration
+frame-output.mjs   frame worker + screencast + fixed/ACK output pipeline
 presets.mjs        fixed viewports
 api.mjs            versioned API -> CDP table
 worker/            PNG decode + dirty rect + JPEG encode
@@ -75,12 +76,13 @@ The repository contains runtime source, firmware source, configuration, document
 
 #### `src/`
 
-- `panel.mjs` — single-user panel: launches Chromium, owns the CDP connection, frame diff/JPEG/ACK pipeline, input, API execution and the `/panel` WebSocket.
+- `panel.mjs` — single-user panel/message gateway: owns the `/panel` HTTP/WS endpoint, CDP orchestration, input and API routing, and lifecycle; frame output is delegated to `frame-output.mjs`.
 - `gateway.mjs` — multi-account gateway: control/data ports, PANEL2, login/session management and one isolated panel child per account.
 - `control.mjs` — SQLite account storage, scrypt password checks and HMAC account-token issuing/verification.
 - `secure-channel.mjs` — PANEL2 handshake, HKDF key derivation and AES-256-GCM record layer.
 - `api.mjs` — loads `config/cdp-api.json`, lists supported APIs and executes API → mode → CDP messages with placeholders, save/extract and final result templates.
-- `browser.mjs` — finds Edge/Chrome, expands the browser launch table into argv and starts the browser debugging endpoint.
+- `browser.mjs` — finds Edge/Chrome, expands the launch table into argv, starts the browser, resolves remote targets and owns the CDP send/call connection.
+- `frame-output.mjs` — the frame output pipeline: C worker, screencast, PNL1 frame codec, dirty-rect classification, fixed/ACK state machine, ACK timeouts and output stats.
 - `launch-profiles.mjs` — loads and validates the browser control table in `config/launch.json`.
 - `presets.mjs` — fixed viewport presets (`panel`, `desktop`, `wide`, `lcd`, `lcd-half`).
 - `resources.mjs` — optional Windows Job Object memory/CPU limits implemented with `tools/job.ps1`.
@@ -121,7 +123,7 @@ The root keeps only `README.md`, `.gitignore`, `.editorconfig`, and the project 
   - Full API and integration example: [panel_client README](firmware/components/panel_client/README.en.md).
 #### `release/`
 
-- `release/esp32-panel-0.17.3-win-x64.zip` — ready-to-run Windows package; see Download.
+- `release/esp32-panel-0.17.4-win-x64.zip` — ready-to-run Windows package; see Download.
 
 ### Quick start
 
@@ -278,7 +280,7 @@ PC 负责浏览器、CDP、账号、会话和所有对外监听；ESP 只负责�
 
 ### 下载
 
-可直接运行的 Windows 成品包：[esp32-panel-0.17.3-win-x64.zip](release/esp32-panel-0.17.3-win-x64.zip)
+可直接运行的 Windows 成品包：[esp32-panel-0.17.4-win-x64.zip](release/esp32-panel-0.17.4-win-x64.zip)
 
 解压后直接运行 `panel.exe` 即可，不需要安装 Node.js、Python 或 C 编译器。压缩包内包含 `panel.exe`、`panel_worker.exe`、`app.bundle.cjs`、`config/` 和 `tools/job.ps1`。
 
@@ -324,7 +326,8 @@ ACK 是稳定主路径；固定 FPS 是可选副路径，由用户直接给值�
 ```text
 control.mjs        SQLite 账号、scrypt 密码、HMAC token
 gateway.mjs        登录、会话分配、原始 WebSocket 代理
-panel.mjs          单账号 Chromium/CDP/PNL1/INT1/API/ACK
+panel.mjs          单账号 WS/API/输入与 CDP 编排
+frame-output.mjs   帧 worker + screencast + fixed/ACK 输出管线
 presets.mjs        固定视口
 api.mjs            版本化 API -> CDP 映射
 worker/            PNG 解码 + 脏矩形 + JPEG 编码
@@ -337,12 +340,13 @@ firmware/          panel_client ESP-IDF 组件
 
 #### `src/`
 
-- `panel.mjs` — 单用户 panel：启动 Chromium，管理 CDP 连接、帧差异/JPEG/ACK、输入、API 执行和 `/panel` WebSocket。
+- `panel.mjs` — 单用户 panel/消息转发层：管理 `/panel` HTTP/WS 入口、CDP 编排、输入与 API 路由及生命周期；画面输出委托给 `frame-output.mjs`。
 - `gateway.mjs` — 多账号 gateway：控制口/数据口、PANEL2、登录会话管理，并为每个账号启动隔离的 panel 子进程。
 - `control.mjs` — SQLite 账号存储、scrypt 密码校验、HMAC 账号 token 签发/验证。
 - `secure-channel.mjs` — PANEL2 握手、HKDF 派生和 AES-256-GCM 记录层。
 - `api.mjs` — 加载 `config/cdp-api.json`，列出支持的 API，并执行“API → mode → CDP 消息”，处理占位符、save/extract 和最终 result 模板。
-- `browser.mjs` — 查找 Edge/Chrome，把浏览器控制表展开成 argv，启动浏览器调试端点。
+- `browser.mjs` — 查找 Edge/Chrome、展开启动表、启动浏览器、解析远程 target，并管理 CDP send/call 连接。
+- `frame-output.mjs` — 画面输出管线：C worker、screencast、PNL1 帧格式、脏矩形分类、fixed/ACK 状态机、ACK 超时和输出统计。
 - `launch-profiles.mjs` — 读取并校验 `config/launch.json` 浏览器控制表。
 - `presets.mjs` — 固定视口预设（`panel`、`desktop`、`wide`、`lcd`、`lcd-half`）。
 - `resources.mjs` — 可选的 Windows Job Object 内存/CPU 限制，底层调用 `tools/job.ps1`。
@@ -383,7 +387,7 @@ firmware/          panel_client ESP-IDF 组件
   - 完整 API 和接入示例：[panel_client 组件说明](firmware/components/panel_client/README.md)。
 #### `release/`
 
-- `release/esp32-panel-0.17.3-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
+- `release/esp32-panel-0.17.4-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
 
 ### 快速开始
 

@@ -2,6 +2,11 @@
 
 # 更新日志
 
+## 0.17.4 — 2026-12-27
+
+- PC 运行时代码拆出更清楚的三个部分：`frame-output.mjs` 管理帧 worker 和 fixed/ACK 输出管线；`browser.mjs` 管理浏览器启动与 CDP 连接；`panel.mjs` 保留 panel HTTP/WS、API/输入路由和生命周期，`gateway.mjs` 保留多账号转发
+- 不改变协议或输出行为；34 个测试（含脏帧 ACK 超时回归）全部通过
+
 ## 0.17.3 — 2026-12-27
 
 - 新增 `ack_timeout_fail_count`（默认 2）：连续脏矩形帧 ACK 超时后关闭图像输出并发送 `output_error` project 中断；任意收到的 `frame_ack` 会清零连续计数
