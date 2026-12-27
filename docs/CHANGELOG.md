@@ -2,6 +2,11 @@
 
 # Changelog
 
+## 0.17.7 — 2026-12-27
+
+- Added tunable defaults to JSON: `panel.json` now includes ACK window, token-bucket max, fixed FPS absolute max, ACK timeout minimum, CDP call timeout, API timeout and browser launch timeout; new `gateway.json` holds `max_users`, `auth_token_ttl_sec` and `idle_timeout_sec`
+- Code defaults and CLI flags remain as fallbacks/overrides
+
 ## 0.17.6 — 2026-12-27
 
 - Removed the obsolete named viewport presets (`presets.mjs`, `--preset`, gateway `preset` fields and `/presets` endpoint)

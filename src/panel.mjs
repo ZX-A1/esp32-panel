@@ -31,9 +31,11 @@ const RUN_MAIN = PACKAGED || process.env.PANEL_ROLE === 'panel'
   || /panel(\.bundle)?\.(mjs|cjs)$/.test(process.argv[1] || '');
 const DEFAULTS = {
   quality: 70, fps: 30,
-  keyframe_ms: 5000, ack_timeout_ms: 30000, ack_timeout_fail_count: 2,
+  ack_window: 1, token_bucket_max: 2,
+  keyframe_ms: 5000, ack_timeout_ms: 30000, ack_timeout_min_ms: 100, ack_timeout_fail_count: 2,
   dirty_threshold: 8, full_rect_ratio: 0.6, small_rect_ratio: 0.25,
-  big_frame_every: 30, fixed_fps_min: 1, fixed_fps_max: 60,
+  big_frame_every: 30, fixed_fps_min: 1, fixed_fps_max: 60, fixed_fps_abs_max: 120,
+  cdp_call_timeout_ms: 3000, api_timeout_ms: 5000, browser_launch_timeout_ms: 20000,
 };
 export { INTERRUPT_PROJECT, INTERRUPT_USER, buildFrame, buildInterrupt, isSmallRectFrame };
 
@@ -192,6 +194,7 @@ async function main() {
       browser = await launchBrowser({
         root: ROOT, executable: browserPath,
         url: startUrl, profileDir, command: launchProfile.command,
+        timeoutMs: Number(config.browser_launch_timeout_ms) || 20000,
       });
       upstreamUrl = browser.ws;
       console.log(`browser: pid=${browser.pid} exe=${browser.exe}`);
@@ -295,7 +298,7 @@ async function main() {
     return cdp ? cdp.send(method, params, id) : null;
   }
 
-  function call(method, params = {}, timeoutMs = 3000) {
+  function call(method, params = {}, timeoutMs = Number(config.cdp_call_timeout_ms) || 3000) {
     if (!cdp) return Promise.reject(new Error('CDP not connected'));
     return cdp.call(method, params, timeoutMs);
   }
@@ -507,7 +510,7 @@ async function main() {
     executeApi(spec,
       async (method, params) => {
         stats.cdp_in += 1;
-        const value = await call(method, params, 5000);
+        const value = await call(method, params, Number(config.api_timeout_ms) || 5000);
         stats.cdp_out += 1;
         return value;
       },

@@ -67,10 +67,13 @@ export function createFrameOutput({
   let forceKeyframe = false;
   let inFlight = []; // [{ sessionId, seq, timer }]
   let lookahead = null; // { result, sessionId } computed while window is full
-  const ackWindow = 1;
+  const ackWindow = Math.max(1, Math.floor(Number(config.ack_window) || 1));
+  const tokenBucketMax = Math.max(1, Number(config.token_bucket_max) || 2);
   const smallRectRatio = Math.max(0.01, Math.min(0.6, Number(config.small_rect_ratio) || 0.25));
   const bigFrameEvery = Math.max(0, Math.floor(Number(config.big_frame_every) || 0));
   const ackTimeoutFailCount = Math.max(1, Math.floor(Number(config.ack_timeout_fail_count) || 2));
+  const ackTimeoutMinMs = Math.max(0, Number(config.ack_timeout_min_ms) || 100);
+  const fixedFpsAbsoluteMax = Math.max(1, Math.floor(Number(config.fixed_fps_abs_max) || 120));
   let fixedTargetFps = 0;
   let fixedBlocked = false;
   let ackTimeoutStreak = 0;
@@ -165,7 +168,7 @@ export function createFrameOutput({
 
   function fixedRange() {
     const min = Math.max(1, Math.floor(Number(config.fixed_fps_min) || 1));
-    const max = Math.min(120, Math.floor(Number(config.fixed_fps_max) || 60));
+    const max = Math.min(fixedFpsAbsoluteMax, Math.floor(Number(config.fixed_fps_max) || 60));
     return { min, max: Math.max(min, max) };
   }
 
@@ -307,7 +310,7 @@ export function createFrameOutput({
         return;
       }
       removeInFlight(outSeq);
-    }, Math.max(100, Number(config.ack_timeout_ms) || 30000));
+    }, Math.max(ackTimeoutMinMs, Number(config.ack_timeout_ms) || 30000));
     inFlight.push(item);
     // ACK Chrome now, before the ESP ACK: Chrome can produce the next frame
     // while the ESP window is still filling.
@@ -391,7 +394,7 @@ export function createFrameOutput({
     }
     const now = Date.now();
     const fps = Math.max(1, fixedActive ? fixedTargetFps : config.fps);
-    frameTokens = Math.min(2, frameTokens + (now - tokenAt) / 1000 * fps);
+    frameTokens = Math.min(tokenBucketMax, frameTokens + (now - tokenAt) / 1000 * fps);
     tokenAt = now;
     if (frameTokens < 1) {
       stats.throttled += 1;

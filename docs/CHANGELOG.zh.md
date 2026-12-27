@@ -2,6 +2,11 @@
 
 # 更新日志
 
+## 0.17.7 — 2026-12-27
+
+- 将可调默认参数补入 JSON：`panel.json` 增加 ACK 窗口、令牌桶上限、fixed FPS 绝对上限、ACK 超时下限、CDP 调用超时、API 超时和浏览器启动超时；新增 `gateway.json` 保存 `max_users`、`auth_token_ttl_sec` 和 `idle_timeout_sec`
+- 代码默认值和 CLI 参数继续作为兜底/覆盖保留
+
 ## 0.17.6 — 2026-12-27
 
 - 删除过时的命名视口预设（`presets.mjs`、`--preset`、gateway 的 `preset` 字段和 `/presets` 端点）

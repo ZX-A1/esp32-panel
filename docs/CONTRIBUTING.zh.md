@@ -40,7 +40,7 @@ src/secure-channel.mjs                        PANEL2 传输
 src/resources.mjs / app.mjs                  API、浏览器、传输、限制和角色
 worker/                                  C worker
 firmware/components/panel_client/        ESP-IDF 客户端库
-config/                                  面板、浏览器启动和 CDP API 表
+config/                                  panel/gateway 默认值、浏览器启动和 CDP API 表
 tools/control.mjs / job.ps1              账号 CLI 和资源限制辅助脚本
 docs/                                    当前项目文档
 release/                                 可直接运行的 Windows 成品包

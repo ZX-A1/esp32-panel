@@ -26,6 +26,26 @@ function arg(name, fallback) {
   return i >= 0 ? process.argv[i + 1] : fallback;
 }
 
+const GATEWAY_DEFAULTS = Object.freeze({
+  max_users: 4,
+  auth_token_ttl_sec: 3600,
+  idle_timeout_sec: 600,
+});
+
+function loadGatewayConfig(file) {
+  if (!existsSync(file)) return { ...GATEWAY_DEFAULTS };
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (err) {
+    throw new Error(`invalid gateway config ${file}: ${err.message}`);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`gateway config ${file} must be a JSON object`);
+  }
+  return { ...GATEWAY_DEFAULTS, ...parsed };
+}
+
 function parseTokenRoute(url) {
   const m = /^\/t\/([^/]+)(\/.*)?$/.exec(url.pathname);
   if (!m) return { token: '', path: url.pathname };
@@ -35,7 +55,10 @@ function parseTokenRoute(url) {
 const host = arg('host', '127.0.0.1');
 const controlPort = Number(arg('control-port', '9333'));
 const dataPort = Number(arg('data-port', '9334'));
-const maxUsers = Math.max(1, Number(arg('max-users', '4')));
+const gatewayConfig = loadGatewayConfig(path.resolve(
+  arg('gateway-config', path.join(ROOT, 'config', 'gateway.json')),
+));
+const maxUsers = Math.max(1, Number(arg('max-users', String(gatewayConfig.max_users))));
 const authSecret = String(arg('auth-secret', process.env.PANEL_AUTH_SECRET || ''));
 const adjacentPanelExe = path.join(ROOT, 'panel.exe');
 const adjacentApp = path.join(ROOT, 'app.bundle.cjs');
@@ -58,8 +81,8 @@ const defaultLaunchProfile = arg('launch-profile', launchProfiles.default);
 const publicHost = arg('public-host', '');
 const startUrl = arg('url', 'about:blank');
 const allowOrigin = arg('allow-origin', '*');
-const authTokenTtlSec = Math.max(60, Number(arg('auth-token-ttl', '3600')));
-const idleTimeoutSec = Math.max(60, Number(arg('idle-timeout-sec', '600')));
+const authTokenTtlSec = Math.max(60, Number(arg('auth-token-ttl', String(gatewayConfig.auth_token_ttl_sec))));
+const idleTimeoutSec = Math.max(60, Number(arg('idle-timeout-sec', String(gatewayConfig.idle_timeout_sec))));
 
 if (!authSecret) {
   console.error('gateway: PANEL_AUTH_SECRET or --auth-secret is required');

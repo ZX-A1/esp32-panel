@@ -15,7 +15,7 @@ It is a single-PC/small-team tool, not a cloud or multi-tenant platform.
 
 ### Download
 
-Ready-to-run Windows package: [esp32-panel-0.17.6-win-x64.zip](release/esp32-panel-0.17.6-win-x64.zip)
+Ready-to-run Windows package: [esp32-panel-0.17.7-win-x64.zip](release/esp32-panel-0.17.7-win-x64.zip)
 
 Unzip it and run `panel.exe` directly. Node.js, Python, and the C compiler are not required. The archive contains `panel.exe`, `panel_worker.exe`, `app.bundle.cjs`, `config/`, and `tools/job.ps1`.
 
@@ -97,7 +97,8 @@ The root keeps only `README.md`, `.gitignore`, `.editorconfig`, and the project 
 
 #### `config/`
 
-- `panel.json` — panel defaults such as quality, FPS and ACK/dirty-rectangle thresholds.
+- `panel.json` — panel/frame defaults: quality, FPS, ACK window, token-bucket size, ACK/dirty-rectangle thresholds, fixed FPS limits, CDP/API/launch timeouts.
+- `gateway.json` — gateway defaults: `max_users`, `auth_token_ttl_sec`, `idle_timeout_sec`; CLI flags still override them.
 - `launch.json` — browser control table: default profile plus `browser.launch` profiles, each a complete argv array.
 - `cdp-api.json` — versioned CDP API table: API name → mode → ordered CDP messages, placeholders, `save`/`extract`/`optional`/`send`, parameter validation and final `result` template.
 
@@ -119,7 +120,7 @@ The root keeps only `README.md`, `.gitignore`, `.editorconfig`, and the project 
   - Full API and integration example: [panel_client README](firmware/components/panel_client/README.en.md).
 #### `release/`
 
-- `release/esp32-panel-0.17.6-win-x64.zip` — ready-to-run Windows package; see Download.
+- `release/esp32-panel-0.17.7-win-x64.zip` — ready-to-run Windows package; see Download.
 
 ### Quick start
 
@@ -147,7 +148,7 @@ Packaged files:
 panel.exe           shared Node runtime
 panel_worker.exe    native C worker
 app.bundle.cjs      panel/gateway/control code
-config/             panel.json, launch.json, cdp-api.json
+config/             panel.json, gateway.json, launch.json, cdp-api.json
 tools/              job.ps1
 ```
 
@@ -159,7 +160,7 @@ Runtime still requires Edge/Chromium, but no Node/Python/compiler installation.
 | Command | Purpose | Common flags |
 |---|---|---|
 | `node src/panel.mjs` / `panel.exe app.bundle.cjs --role panel` | single-user panel | `--url` `--host` `--port` `--launch-config` |
-| `node src/gateway.mjs` / `panel.exe app.bundle.cjs --role gateway` | multi-user gateway | `--host` `--control-port` `--data-port` `--max-users` `--auth-secret` `--db` `--idle-timeout-sec` |
+| `node src/gateway.mjs` / `panel.exe app.bundle.cjs --role gateway` | multi-user gateway | `--host` `--control-port` `--data-port` `--gateway-config` `--max-users` `--auth-secret` `--db` `--idle-timeout-sec` |
 | `panel.exe app.bundle.cjs --role control` | local account admin | `create-account` `set-password` `list-accounts` ... |
 | `node tools/control.mjs` | local account admin | `create-account` `set-password` `list-accounts` ... |
 
@@ -279,7 +280,7 @@ PC 负责浏览器、CDP、账号、会话和所有对外监听；ESP 只负责�
 
 ### 下载
 
-可直接运行的 Windows 成品包：[esp32-panel-0.17.6-win-x64.zip](release/esp32-panel-0.17.6-win-x64.zip)
+可直接运行的 Windows 成品包：[esp32-panel-0.17.7-win-x64.zip](release/esp32-panel-0.17.7-win-x64.zip)
 
 解压后直接运行 `panel.exe` 即可，不需要安装 Node.js、Python 或 C 编译器。压缩包内包含 `panel.exe`、`panel_worker.exe`、`app.bundle.cjs`、`config/` 和 `tools/job.ps1`。
 
@@ -360,7 +361,8 @@ firmware/          panel_client ESP-IDF 组件
 
 #### `config/`
 
-- `panel.json` — panel 默认参数，例如质量、FPS、ACK/脏矩形阈值。
+- `panel.json` — panel/帧默认参数：质量、FPS、ACK 窗口、令牌桶大小、ACK/脏矩形阈值、fixed FPS 上限、CDP/API/启动超时。
+- `gateway.json` — gateway 默认参数：`max_users`、`auth_token_ttl_sec`、`idle_timeout_sec`；命令行参数仍可覆盖。
 - `launch.json` — 浏览器控制表：默认 profile 和 `browser.launch` 下的各个 profile，每个 profile 是一组完整 argv。
 - `cdp-api.json` — 版本化 CDP API 表：API 名称 → mode → 有序 CDP 消息，支持占位符、`save`/`extract`/`optional`/`send`、参数校验和最终 `result` 模板。
 
@@ -382,7 +384,7 @@ firmware/          panel_client ESP-IDF 组件
   - 完整 API 和接入示例：[panel_client 组件说明](firmware/components/panel_client/README.md)。
 #### `release/`
 
-- `release/esp32-panel-0.17.6-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
+- `release/esp32-panel-0.17.7-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
 
 ### 快速开始
 
@@ -410,7 +412,7 @@ panel.exe app.bundle.cjs --role gateway --host 0.0.0.0 --control-port 9333 --dat
 panel.exe           共享 Node 运行时
 panel_worker.exe    原生 C worker
 app.bundle.cjs      panel/gateway/control 代码
-config/             panel.json、launch.json、cdp-api.json
+config/             panel.json、gateway.json、launch.json、cdp-api.json
 tools/              job.ps1
 ```
 
@@ -422,7 +424,7 @@ Edge/Chromium，但不需要安装 Node、Python 或编译器。
 | 命令 | 作用 | 常用后缀 |
 |---|---|---|
 | `node src/panel.mjs` / `panel.exe app.bundle.cjs --role panel` | 单用户 panel | `--url` `--host` `--port` `--launch-config` |
-| `node src/gateway.mjs` / `panel.exe app.bundle.cjs --role gateway` | 多用户 gateway | `--host` `--control-port` `--data-port` `--max-users` `--auth-secret` `--db` `--idle-timeout-sec` |
+| `node src/gateway.mjs` / `panel.exe app.bundle.cjs --role gateway` | 多用户 gateway | `--host` `--control-port` `--data-port` `--gateway-config` `--max-users` `--auth-secret` `--db` `--idle-timeout-sec` |
 | `panel.exe app.bundle.cjs --role control` | 本地账号管理 | `create-account` `set-password` `list-accounts` 等 |
 | `node tools/control.mjs` | 本地账号管理 | `create-account` `set-password` `list-accounts` 等 |
 

@@ -41,7 +41,7 @@ src/secure-channel.mjs                       PANEL2 transport
 src/resources.mjs / app.mjs                  API, browser, transport, limits, roles
 worker/                                  C worker
 firmware/components/panel_client/        ESP-IDF client library
-config/                                  panel, browser launch and CDP API tables
+config/                                  panel/gateway defaults, browser launch and CDP API tables
 tools/control.mjs / job.ps1              account CLI and resource-limit helper
 docs/                                    current project documentation
 release/                                 ready-to-run Windows package

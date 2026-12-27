@@ -1,0 +1,5 @@
+{
+  "max_users": 4,
+  "auth_token_ttl_sec": 3600,
+  "idle_timeout_sec": 600
+}
