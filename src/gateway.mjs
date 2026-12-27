@@ -13,7 +13,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { DEFAULT_VIEWPORT, getViewport, listViewports } from './presets.mjs';
 import { openControl } from './control.mjs';
-import { loadLaunchProfiles, getLaunchProfile, listLaunchProfiles } from './launch-profiles.mjs';
+import { loadLaunchProfiles, getLaunchProfile, listLaunchProfiles } from './browser.mjs';
 import { secureServerAccept, isSecurePrefix } from './secure-channel.mjs';
 import { randomBytes } from 'node:crypto';
 

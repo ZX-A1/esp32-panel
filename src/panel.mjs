@@ -1,7 +1,7 @@
 // Minimal ESP panel tunnel.
 //
 // CDP side: only Page.screencastFrame is consumed directly; ESP clients never
-// send raw CDP. They use the versioned API table in api.mjs. Frames are diffed
+// send raw CDP. They use the versioned API table in browser.mjs. Frames are diffed
 // to one dirty rectangle and sent over the PANEL2 data connection.
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -9,18 +9,18 @@ import os from 'node:os';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launchBrowser, connectCdp, resolveUpstream } from './browser.mjs';
+import {
+  launchBrowser, connectCdp, resolveUpstream,
+  loadLaunchProfiles, getLaunchProfile,
+  API_VERSIONS, CDP_VERSIONS, DEFAULT_API_VERSION, DEFAULT_CDP_VERSION,
+  ApiError, apiMethods, executeApi, isSupportedApiVersion, resolveApi, resolveCdpVersion,
+} from './browser.mjs';
 import {
   INTERRUPT_PROJECT, INTERRUPT_USER, MAX_INTERRUPT_PAYLOAD,
   buildFrame, buildInterrupt, isSmallRectFrame, createFrameOutput,
 } from './frame-output.mjs';
 import { applyResourceLimits } from './resources.mjs';
 import { DEFAULT_VIEWPORT, getViewport } from './presets.mjs';
-import { loadLaunchProfiles, getLaunchProfile } from './launch-profiles.mjs';
-import {
-  API_VERSIONS, CDP_VERSIONS, DEFAULT_API_VERSION, DEFAULT_CDP_VERSION,
-  ApiError, apiMethods, executeApi, isSupportedApiVersion, resolveApi, resolveCdpVersion,
-} from './api.mjs';
 
 const MODULE_FILE = typeof __filename !== 'undefined' ? __filename : fileURLToPath(import.meta.url);
 const MODULE_ROOT = path.dirname(MODULE_FILE);

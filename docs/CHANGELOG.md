@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 0.17.5 — 2026-12-27
+
+- Renamed the browser layer's role to browser lifecycle management and communication
+- Merged the CDP API table/executor (`api.mjs`) and browser launch/control table loader (`launch-profiles.mjs`) into `browser.mjs`; the two configuration tables stay separate (`config/cdp-api.json` and `config/launch.json`)
+- Updated panel, gateway, tests, and documentation imports; 34 tests pass
+
 ## 0.17.4 — 2026-12-27
 
 - Split the PC runtime into three clearer parts: `frame-output.mjs` owns the frame worker and fixed/ACK output pipeline; `browser.mjs` owns browser launch and the CDP connection; `panel.mjs` keeps the panel HTTP/WS, API/input routing and lifecycle, and `gateway.mjs` keeps multi-account forwarding

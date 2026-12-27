@@ -2,6 +2,12 @@
 
 # 更新日志
 
+## 0.17.5 — 2026-12-27
+
+- 浏览器层职责改为“浏览器生命周期管理与通信”
+- 将 CDP API 表和执行器（`api.mjs`）以及浏览器启动/控制表加载器（`launch-profiles.mjs`）合并进 `browser.mjs`；两张配置表仍保持独立（`config/cdp-api.json` 与 `config/launch.json`）
+- 更新 panel、gateway、测试和文档引用；34 个测试通过
+
 ## 0.17.4 — 2026-12-27
 
 - PC 运行时代码拆出更清楚的三个部分：`frame-output.mjs` 管理帧 worker 和 fixed/ACK 输出管线；`browser.mjs` 管理浏览器启动与 CDP 连接；`panel.mjs` 保留 panel HTTP/WS、API/输入路由和生命周期，`gateway.mjs` 保留多账号转发
