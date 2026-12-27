@@ -19,7 +19,7 @@ The repository keeps runtime source only; the maintainer's test and build
 tooling lives outside the repository. For a basic syntax check:
 
 ```powershell
-Get-ChildItem -File -Filter *.mjs | ForEach-Object { node --check $_.FullName }
+Get-ChildItem src,tools -File -Filter *.mjs -Recurse | ForEach-Object { node --check $_.FullName }
 ```
 
 ## Pull requests
@@ -34,12 +34,14 @@ Get-ChildItem -File -Filter *.mjs | ForEach-Object { node --check $_.FullName }
 ## Code layout
 
 ```text
-control.mjs / gateway.mjs / panel.mjs   PC runtime
-api.mjs / browser.mjs / launch-profiles.mjs / presets.mjs / secure-channel.mjs
-resources.mjs / app.mjs                  API, browser, transport, limits, roles
+src/panel.mjs / gateway.mjs / control.mjs   PC runtime
+src/api.mjs / browser.mjs / launch-profiles.mjs / presets.mjs / secure-channel.mjs
+src/resources.mjs / app.mjs                  API, browser, transport, limits, roles
 worker/                                  C worker and Python fallback
 firmware/components/panel_client/        ESP-IDF client library
 config/                                  panel, browser launch and CDP API tables
+tools/control.mjs / job.ps1              account CLI and resource-limit helper
+docs/                                    current project documentation
 release/                                 ready-to-run Windows package
 ```
 

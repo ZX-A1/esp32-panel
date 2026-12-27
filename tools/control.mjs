@@ -4,7 +4,7 @@
 // Accounts are created here only; there is no open registration.
 import path from 'node:path';
 import { existsSync } from 'node:fs';
-import { openControl } from '../control.mjs';
+import { openControl } from '../src/control.mjs';
 
 const SCRIPT_DIR = process.argv[1] ? path.dirname(path.resolve(process.argv[1])) : process.cwd();
 const BUNDLED = existsSync(path.join(SCRIPT_DIR, 'app.bundle.cjs'));

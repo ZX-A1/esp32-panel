@@ -2,6 +2,13 @@
 
 # 更新日志
 
+## 0.17.0 — 2026-12-27
+
+- 重整仓库根目录，只保留 `README.md`、隐藏仓库元数据和文件夹
+- PC 核心模块和 `package.json` 移入 `src/`；开发命令改为 `node src/panel.mjs`、`node src/gateway.mjs`
+- 当前文档移入 `docs/`（`CHANGELOG*`、`CONTRIBUTING*`、`SECURITY*`、`THIRD_PARTY_NOTICES*`、`LICENSE`）
+- 同步更新源码根路径判断、CDP API 配置查找、control CLI 导入、测试和构建脚本
+
 ## 0.16.1 — 2026-12-27
 
 - 删除过期的 `docs/` 文档集，更新 README、CONTRIBUTING、SECURITY 和第三方声明，使其与当前实现一致

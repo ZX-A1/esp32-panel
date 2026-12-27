@@ -2,6 +2,13 @@
 
 # Changelog
 
+## 0.17.0 — 2026-12-27
+
+- Reorganized the repository root so only `README.md`, hidden repository metadata, and folders remain
+- Moved the PC core modules and `package.json` into `src/`; development commands now use `node src/panel.mjs` and `node src/gateway.mjs`
+- Moved current documentation into `docs/` (`CHANGELOG*`, `CONTRIBUTING*`, `SECURITY*`, `THIRD_PARTY_NOTICES*`, `LICENSE`)
+- Updated source root detection, the CDP API config lookup, the control CLI import, tests, and build scripts for the new layout
+
 ## 0.16.1 — 2026-12-27
 
 - Removed the obsolete `docs/` set and updated README, CONTRIBUTING, SECURITY, and third-party notices to match the current implementation

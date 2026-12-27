@@ -1,6 +1,6 @@
 {
   "name": "esp32-panel",
-  "version": "0.16.1",
+  "version": "0.17.0",
   "private": false,
   "type": "module",
   "description": "Single-PC browser rendering gateway for ESP32 display panels",
@@ -19,6 +19,6 @@
   "scripts": {
     "start": "node panel.mjs",
     "gateway": "node gateway.mjs",
-    "control": "node tools/control.mjs"
+    "control": "node ../tools/control.mjs"
   }
 }

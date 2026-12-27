@@ -17,7 +17,10 @@ import { loadLaunchProfiles, getLaunchProfile, listLaunchProfiles } from './laun
 import { secureServerAccept, isSecurePrefix } from './secure-channel.mjs';
 import { randomBytes } from 'node:crypto';
 
-const ROOT = path.dirname(path.resolve(process.argv[1] || '.'));
+const MODULE_ROOT = path.dirname(path.resolve(process.argv[1] || '.'));
+const PACKAGED = existsSync(path.join(MODULE_ROOT, 'app.bundle.cjs'))
+  || path.basename(process.execPath).toLowerCase() === 'panel.exe';
+const ROOT = PACKAGED ? MODULE_ROOT : path.resolve(MODULE_ROOT, '..');
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
@@ -39,7 +42,7 @@ const adjacentPanelExe = path.join(ROOT, 'panel.exe');
 const adjacentApp = path.join(ROOT, 'app.bundle.cjs');
 const defaultPanelEntry = existsSync(adjacentApp)
   ? adjacentApp
-  : (existsSync(adjacentPanelExe) ? adjacentPanelExe : path.join(ROOT, 'panel.mjs'));
+  : (existsSync(adjacentPanelExe) ? adjacentPanelExe : path.join(ROOT, 'src', 'panel.mjs'));
 const panelEntry = path.resolve(arg('panel-entry', defaultPanelEntry));
 const panelConfig = path.resolve(arg('config', path.join(ROOT, 'config', 'panel.json')));
 const instanceRoot = path.resolve(arg('instances', path.join(ROOT, 'instances')));

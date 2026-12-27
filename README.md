@@ -15,7 +15,7 @@ It is a single-PC/small-team tool, not a cloud or multi-tenant platform.
 
 ### Download
 
-Ready-to-run Windows package: [esp32-panel-0.16.1-win-x64.zip](release/esp32-panel-0.16.1-win-x64.zip)
+Ready-to-run Windows package: [esp32-panel-0.17.0-win-x64.zip](release/esp32-panel-0.17.0-win-x64.zip)
 
 Unzip it and run `panel.exe` directly. Node.js, Python, and the C compiler are not required. The archive contains `panel.exe`, `panel_worker.exe`, `app.bundle.cjs`, `config/`, and `tools/job.ps1`.
 
@@ -73,7 +73,7 @@ firmware/          panel_client ESP-IDF component
 
 The repository contains runtime source, firmware source, configuration, documentation, and the release archive. Development-only build/test scripts and test data are kept outside the repository.
 
-#### Root modules
+#### `src/`
 
 - `panel.mjs` — single-user panel: launches Chromium, owns the CDP connection, frame diff/JPEG/ACK pipeline, input, API execution and the `/panel` WebSocket.
 - `gateway.mjs` — multi-account gateway: control/data ports, PANEL2, login/session management and one isolated panel child per account.
@@ -86,7 +86,16 @@ The repository contains runtime source, firmware source, configuration, document
 - `resources.mjs` — optional Windows Job Object memory/CPU limits implemented with `tools/job.ps1`.
 - `app.mjs` — packaged entry point; `--role panel|gateway|control` dispatches to the three roles.
 - `package.json` — package metadata and `start`, `gateway`, `control` scripts; runtime code uses Node.js built-ins.
-- `.gitignore`, `.editorconfig`, `README.md`, `CHANGELOG*.md`, `CONTRIBUTING*.md`, `SECURITY*.md`, `THIRD_PARTY_NOTICES*.md`, `LICENSE` — repository settings and documentation.
+
+#### `docs/`
+
+- `CHANGELOG.md` / `CHANGELOG.zh.md` — release history.
+- `CONTRIBUTING.md` / `CONTRIBUTING.zh.md` — contribution guide and code layout.
+- `SECURITY.md` / `SECURITY.zh.md` — security policy and PANEL2 deployment rules.
+- `THIRD_PARTY_NOTICES.md` / `THIRD_PARTY_NOTICES.zh.md` — third-party notices.
+- `LICENSE` — MIT license.
+
+The root keeps only `README.md`, `.gitignore`, `.editorconfig`, and the project folders.
 
 #### `config/`
 
@@ -114,7 +123,7 @@ The repository contains runtime source, firmware source, configuration, document
   - Full API and integration example: [panel_client README](firmware/components/panel_client/README.en.md).
 #### `release/`
 
-- `release/esp32-panel-0.16.1-win-x64.zip` — ready-to-run Windows package; see Download.
+- `release/esp32-panel-0.17.0-win-x64.zip` — ready-to-run Windows package; see Download.
 
 ### Quick start
 
@@ -127,8 +136,8 @@ running from source:   Node.js 22+
 
 ```powershell
 # from source
-node panel.mjs --preset panel --url https://example.com
-node gateway.mjs --host 0.0.0.0 --control-port 9333 --data-port 9334
+node src/panel.mjs --preset panel --url https://example.com
+node src/gateway.mjs --host 0.0.0.0 --control-port 9333 --data-port 9334
 
 # packaged: unzip the release zip first (no Node/Python needed)
 panel.exe app.bundle.cjs --role control create-account --username board --password '<pw>' --db data\control.db --auth-secret '<secret>'
@@ -153,8 +162,8 @@ Runtime still requires Edge/Chromium, but no Node/Python/compiler installation.
 
 | Command | Purpose | Common flags |
 |---|---|---|
-| `node panel.mjs` / `panel.exe app.bundle.cjs --role panel` | single-user panel | `--preset` `--url` `--host` `--port` `--launch-config` `--compute` |
-| `node gateway.mjs` / `panel.exe app.bundle.cjs --role gateway` | multi-user gateway | `--host` `--control-port` `--data-port` `--max-users` `--auth-secret` `--db` `--idle-timeout-sec` |
+| `node src/panel.mjs` / `panel.exe app.bundle.cjs --role panel` | single-user panel | `--preset` `--url` `--host` `--port` `--launch-config` `--compute` |
+| `node src/gateway.mjs` / `panel.exe app.bundle.cjs --role gateway` | multi-user gateway | `--host` `--control-port` `--data-port` `--max-users` `--auth-secret` `--db` `--idle-timeout-sec` |
 | `panel.exe app.bundle.cjs --role control` | local account admin | `create-account` `set-password` `list-accounts` ... |
 | `node tools/control.mjs` | local account admin | `create-account` `set-password` `list-accounts` ... |
 
@@ -240,18 +249,18 @@ Keep `dataSecret` and account tokens private. An account `dataSecret` is shared
 by all devices of that account, so a leak requires rotating it and closing
 sessions. PANEL2 is not a replacement for network isolation: use a private
 LAN/trusted network and do not expose the ports publicly without additional
-controls. See [SECURITY.md](SECURITY.md).
+controls. See [SECURITY.md](docs/SECURITY.md).
 
 ### Documentation
 
 - [Panel client component](firmware/components/panel_client/README.en.md)
-- [Security policy](SECURITY.md)
-- [Contributing](CONTRIBUTING.md)
-- [Changelog](CHANGELOG.md)
+- [Security policy](docs/SECURITY.md)
+- [Contributing](docs/CONTRIBUTING.md)
+- [Changelog](docs/CHANGELOG.md)
 
 ### License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](docs/LICENSE).
 
 ---
 
@@ -267,7 +276,7 @@ PC 负责浏览器、CDP、账号、会话和所有对外监听；ESP 只负责�
 
 ### 下载
 
-可直接运行的 Windows 成品包：[esp32-panel-0.16.1-win-x64.zip](release/esp32-panel-0.16.1-win-x64.zip)
+可直接运行的 Windows 成品包：[esp32-panel-0.17.0-win-x64.zip](release/esp32-panel-0.17.0-win-x64.zip)
 
 解压后直接运行 `panel.exe` 即可，不需要安装 Node.js、Python 或 C 编译器。压缩包内包含 `panel.exe`、`panel_worker.exe`、`app.bundle.cjs`、`config/` 和 `tools/job.ps1`。
 
@@ -324,7 +333,7 @@ firmware/          panel_client ESP-IDF 组件
 
 仓库只保留运行时源码、固件源码、配置、文档和成品压缩包；构建脚本、测试和测试数据不放进仓库。
 
-#### 根目录模块
+#### `src/`
 
 - `panel.mjs` — 单用户 panel：启动 Chromium，管理 CDP 连接、帧差异/JPEG/ACK、输入、API 执行和 `/panel` WebSocket。
 - `gateway.mjs` — 多账号 gateway：控制口/数据口、PANEL2、登录会话管理，并为每个账号启动隔离的 panel 子进程。
@@ -337,7 +346,16 @@ firmware/          panel_client ESP-IDF 组件
 - `resources.mjs` — 可选的 Windows Job Object 内存/CPU 限制，底层调用 `tools/job.ps1`。
 - `app.mjs` — 打包入口；`--role panel|gateway|control` 分发到三个角色。
 - `package.json` — 包信息和 `start`、`gateway`、`control` 脚本；运行时代码只用 Node.js 内置模块。
-- `.gitignore`、`.editorconfig`、`README.md`、`CHANGELOG*.md`、`CONTRIBUTING*.md`、`SECURITY*.md`、`THIRD_PARTY_NOTICES*.md`、`LICENSE` — 仓库设置和文档。
+
+#### `docs/`
+
+- `CHANGELOG.md` / `CHANGELOG.zh.md` — 版本更新记录。
+- `CONTRIBUTING.md` / `CONTRIBUTING.zh.md` — 贡献指南和代码布局。
+- `SECURITY.md` / `SECURITY.zh.md` — 安全策略和 PANEL2 部署规则。
+- `THIRD_PARTY_NOTICES.md` / `THIRD_PARTY_NOTICES.zh.md` — 第三方声明。
+- `LICENSE` — MIT 许可证。
+
+根目录只保留 `README.md`、`.gitignore`、`.editorconfig` 和项目文件夹。
 
 #### `config/`
 
@@ -365,7 +383,7 @@ firmware/          panel_client ESP-IDF 组件
   - 完整 API 和接入示例：[panel_client 组件说明](firmware/components/panel_client/README.md)。
 #### `release/`
 
-- `release/esp32-panel-0.16.1-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
+- `release/esp32-panel-0.17.0-win-x64.zip` — 可直接运行的 Windows 成品包，见“下载”。
 
 ### 快速开始
 
@@ -378,8 +396,8 @@ firmware/          panel_client ESP-IDF 组件
 
 ```powershell
 # 源码运行
-node panel.mjs --preset panel --url https://example.com
-node gateway.mjs --host 0.0.0.0 --control-port 9333 --data-port 9334
+node src/panel.mjs --preset panel --url https://example.com
+node src/gateway.mjs --host 0.0.0.0 --control-port 9333 --data-port 9334
 
 # 打包运行：先解压 release 压缩包（不需要 Node/Python）
 panel.exe app.bundle.cjs --role control create-account --username board --password '<pw>' --db data\control.db --auth-secret '<secret>'
@@ -404,8 +422,8 @@ Edge/Chromium，但不需要安装 Node、Python 或编译器。
 
 | 命令 | 作用 | 常用后缀 |
 |---|---|---|
-| `node panel.mjs` / `panel.exe app.bundle.cjs --role panel` | 单用户 panel | `--preset` `--url` `--host` `--port` `--launch-config` `--compute` |
-| `node gateway.mjs` / `panel.exe app.bundle.cjs --role gateway` | 多用户 gateway | `--host` `--control-port` `--data-port` `--max-users` `--auth-secret` `--db` `--idle-timeout-sec` |
+| `node src/panel.mjs` / `panel.exe app.bundle.cjs --role panel` | 单用户 panel | `--preset` `--url` `--host` `--port` `--launch-config` `--compute` |
+| `node src/gateway.mjs` / `panel.exe app.bundle.cjs --role gateway` | 多用户 gateway | `--host` `--control-port` `--data-port` `--max-users` `--auth-secret` `--db` `--idle-timeout-sec` |
 | `panel.exe app.bundle.cjs --role control` | 本地账号管理 | `create-account` `set-password` `list-accounts` 等 |
 | `node tools/control.mjs` | 本地账号管理 | `create-account` `set-password` `list-accounts` 等 |
 
@@ -486,15 +504,15 @@ ESP 直发 `method`/CDP 会被拒绝。
 `/panel?token=` 入口都已删除。请对 `dataSecret` 和账号 token 保密；
 `dataSecret` 是账号级共享密钥，泄露后需要轮换并关闭会话。PANEL2 不能
 替代网络隔离：请使用私有局域网/可信网络，不要在没有额外保护的情况下
-直接暴露端口。详见 [SECURITY.md](SECURITY.md)。
+直接暴露端口。详见 [SECURITY.md](docs/SECURITY.md)。
 
 ### 文档
 
 - [panel_client 组件](firmware/components/panel_client/README.md)
-- [安全策略](SECURITY.zh.md)
-- [贡献指南](CONTRIBUTING.zh.md)
-- [更新日志](CHANGELOG.zh.md)
+- [安全策略](docs/SECURITY.zh.md)
+- [贡献指南](docs/CONTRIBUTING.zh.md)
+- [更新日志](docs/CHANGELOG.zh.md)
 
 ### 许可证
 
-MIT，见 [LICENSE](LICENSE)。
+MIT，见 [LICENSE](docs/LICENSE)。

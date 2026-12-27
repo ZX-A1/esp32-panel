@@ -21,9 +21,10 @@ import {
 
 const MODULE_FILE = typeof __filename !== 'undefined' ? __filename : fileURLToPath(import.meta.url);
 const MODULE_ROOT = path.dirname(MODULE_FILE);
+const PROJECT_ROOT = path.resolve(MODULE_ROOT, '..');
 const EXE_ROOT = path.dirname(process.execPath);
 const PACKAGED = path.basename(process.execPath).toLowerCase() === 'panel.exe';
-const ROOT = PACKAGED || existsSync(path.join(EXE_ROOT, 'config', 'panel.json')) ? EXE_ROOT : MODULE_ROOT;
+const ROOT = PACKAGED || existsSync(path.join(EXE_ROOT, 'config', 'panel.json')) ? EXE_ROOT : PROJECT_ROOT;
 const RUN_MAIN = PACKAGED || process.env.PANEL_ROLE === 'panel'
   || /panel(\.bundle)?\.(mjs|cjs)$/.test(process.argv[1] || '');
 const DEFAULTS = {

@@ -30,7 +30,7 @@ async function run() {
   } else if (role === 'gateway') {
     await import('./gateway.mjs');
   } else {
-    await import('./tools/control.mjs');
+    await import('../tools/control.mjs');
   }
 }
 

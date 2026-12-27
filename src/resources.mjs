@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url';
 
 const MODULE_FILE = typeof __filename !== 'undefined' ? __filename : fileURLToPath(import.meta.url);
 const MODULE_ROOT = path.dirname(MODULE_FILE);
+const PROJECT_ROOT = path.resolve(MODULE_ROOT, '..');
 const EXE_ROOT = path.dirname(process.execPath);
-const ROOT = existsSync(path.join(EXE_ROOT, 'tools', 'job.ps1')) ? EXE_ROOT : MODULE_ROOT;
+const ROOT = existsSync(path.join(EXE_ROOT, 'tools', 'job.ps1')) ? EXE_ROOT : PROJECT_ROOT;
 
 function jobScript() {
   return path.join(ROOT, 'tools', 'job.ps1');

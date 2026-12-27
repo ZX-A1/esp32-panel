@@ -10,8 +10,11 @@ import { fileURLToPath } from 'node:url';
 import { validateStartUrl } from './browser.mjs';
 
 const MODULE_FILE = typeof __filename !== 'undefined' ? __filename : fileURLToPath(import.meta.url);
+const MODULE_ROOT = path.dirname(MODULE_FILE);
 const API_CONFIG = path.resolve(process.env.PANEL_CDP_API_CONFIG
-  || path.join(path.dirname(MODULE_FILE), 'config', 'cdp-api.json'));
+  || [path.join(MODULE_ROOT, 'config', 'cdp-api.json'),
+    path.join(MODULE_ROOT, '..', 'config', 'cdp-api.json')].find((file) => existsSync(file))
+  || path.join(MODULE_ROOT, 'config', 'cdp-api.json'));
 
 export const API_VERSIONS = Object.freeze([1]);
 export const DEFAULT_API_VERSION = 1;

@@ -18,7 +18,7 @@
 仓库只保留运行时源码；维护者的测试和构建工具放在仓库外。基础语法检查：
 
 ```powershell
-Get-ChildItem -File -Filter *.mjs | ForEach-Object { node --check $_.FullName }
+Get-ChildItem src,tools -File -Filter *.mjs -Recurse | ForEach-Object { node --check $_.FullName }
 ```
 
 ## 拉取请求
@@ -33,12 +33,14 @@ Get-ChildItem -File -Filter *.mjs | ForEach-Object { node --check $_.FullName }
 ## 代码布局
 
 ```text
-control.mjs / gateway.mjs / panel.mjs   PC 运行时
-api.mjs / browser.mjs / launch-profiles.mjs / presets.mjs / secure-channel.mjs
-resources.mjs / app.mjs                  API、浏览器、传输、限制和角色
+src/panel.mjs / gateway.mjs / control.mjs   PC 运行时
+src/api.mjs / browser.mjs / launch-profiles.mjs / presets.mjs / secure-channel.mjs
+src/resources.mjs / app.mjs                  API、浏览器、传输、限制和角色
 worker/                                  C worker 与 Python 回退实现
 firmware/components/panel_client/        ESP-IDF 客户端库
 config/                                  面板、浏览器启动和 CDP API 表
+tools/control.mjs / job.ps1              账号 CLI 和资源限制辅助脚本
+docs/                                    当前项目文档
 release/                                 可直接运行的 Windows 成品包
 ```
 
